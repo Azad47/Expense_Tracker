@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Expenses</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px system-ui;margin:0 auto;max-width:480px;padding:16px;background:#f4f5f2;color:#1d2a24}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:20px}
+h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:14px;margin-bottom:10px}
+input,select,button{font:inherit;width:100%;padding:11px;border:1px solid #bcc6c0;border-radius:9px;background:#fff;color:inherit}
+label input,label select{margin-top:4px}
+button{background:#17694a;color:#fff;border:0}
+.total{font-size:32px;font-weight:700}
+.bar{height:8px;background:#e3e8e5;border-radius:4px;overflow:hidden;margin:6px 0 12px}
+.bar div{height:100%;background:#17694a}
+.bar .over{background:#b3261e}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item{padding:10px 0;border-top:1px solid #e3e8e5}
+.item small{display:block;color:#59675f}
+.del{width:auto;background:none;color:#b3261e}
+</style>
+</head>
+<body>
+<h1>My Expenses</h1>
+<div class="card">
+  <label>Month<input type="month" id="month"></label>
+  <div class="total" id="total"></div>
+  <div id="left"></div>
+  <div class="bar"><div id="budgetBar"></div></div>
+  <label>Monthly budget (₹)<input type="number" id="budget" min="0" inputmode="decimal"></label>
+</div>
+<form class="card" id="form">
+  <label>Amount (₹)<input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" required></label>
+  <label>Category<select id="cat">
+    <option>Food</option><option>Groceries</option><option>Travel</option>
+    <option>Bills</option><option>Rent</option><option>Shopping</option>
+    <option>Health</option><option>Fun</option><option>Other</option>
+  </select></label>
+  <label>Paid by<select id="pay">
+    <option>UPI</option><option>Card</option><option>Cash</option><option>Bank transfer</option>
+  </select></label>
+  <label>Date<input type="date" id="date" required></label>
+  <label>Note<input id="note" maxlength="80"></label>
+  <button>Add expense</button>
+</form>
+<div class="card"><h2>By category</h2><div id="cats"></div></div>
+<div class="card"><h2>Expenses</h2><div id="list"></div></div>
+<button id="export">Export all as CSV</button>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'my-expenses';
+let data = {budget: 0, items: []};
+try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
+
+const now = new Date();
+const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+  String(now.getDate()).padStart(2, '0')].join('-');
+$('date').value = today;
+$('month').value = today.slice(0, 7);
+$('budget').value = data.budget || '';
+
+const money = n => '₹' + n.toLocaleString('en-IN', {maximumFractionDigits: 2});
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch (e) { alert('Could not save. Browser storage is blocked or full.'); }
+  render();
+}
+function render() {
+  const items = data.items.filter(x => x.date.startsWith($('month').value))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const total = items.reduce((s, x) => s + x.amount, 0);
+  const left = data.budget - total;
+  $('total').textContent = money(total);
+  $('left').textContent = !data.budget ? 'No budget set'
+    : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
+  $('budgetBar').style.width = data.budget ? Math.min(100, total / data.budget * 100) + '%' : '0';
+  $('budgetBar').className = data.budget && left < 0 ? 'over' : '';
+
+  const sums = {};
+  items.forEach(x => sums[x.cat] = (sums[x.cat] || 0) + x.amount);
+  $('cats').replaceChildren(...Object.entries(sums).sort((a, b) => b[1] - a[1]).map(([c, n]) => {
+    const box = el('div'), row = el('div', '', 'row'), bar = el('div', '', 'bar'), fill = el('div');
+    row.append(el('span', c), el('span', money(n)));
+    fill.style.width = n / total * 100 + '%';
+    bar.append(fill);
+    box.append(row, bar);
+    return box;
+  }));
+
+  $('list').replaceChildren(...items.map(x => {
+    const row = el('div', '', 'row item'), info = el('div'), del = el('button', 'Delete', 'del');
+    info.append(el('strong', money(x.amount) + ' · ' + x.cat),
+      el('small', [x.date, x.pay, x.note].filter(Boolean).join(' · ')));
+    del.onclick = () => {
+      if (!confirm('Delete this expense?')) return;
+      data.items = data.items.filter(i => i.id !== x.id);
+      save();
+    };
+    row.append(info, del);
+    return row;
+  }));
+  if (!items.length) $('list').textContent = 'Nothing logged this month.';
+}
+$('form').onsubmit = e => {
+  e.preventDefault();
+  data.items.push({id: Date.now(), amount: Number($('amount').value), cat: $('cat').value,
+    pay: $('pay').value, date: $('date').value, note: $('note').value.trim()});
+  $('month').value = $('date').value.slice(0, 7);
+  $('amount').value = $('note').value = '';
+  save();
+};
+$('budget').onchange = () => { data.budget = Math.max(0, Number($('budget').value) || 0); save(); };
+$('month').onchange = render;
+$('export').onclick = () => {
+  const q = v => {
+    v = String(v);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  };
+  const rows = [['Date', 'Amount', 'Category', 'Paid by', 'Note'],
+    ...data.items.map(x => [x.date, x.amount, x.cat, x.pay, x.note])];
+  const csv = '\ufeff' + rows.map(r => r.map(q).join(',')).join('\n');
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+  a.download = 'expenses.csv';
+  a.click();
+};
+render();
+</script>
+</body>
+</html>
