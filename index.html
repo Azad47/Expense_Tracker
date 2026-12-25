@@ -22,6 +22,10 @@ button{background:#17694a;color:#fff;border:0}
 .item{padding:10px 0;border-top:1px solid #e3e8e5}
 .item small{display:block;color:#59675f}
 .del{width:auto;background:none;color:#b3261e}
+.pay{width:auto;white-space:nowrap}
+.acts{display:flex;flex-shrink:0}
+.item small.late{color:#b3261e;font-weight:600}
+summary{cursor:pointer;color:#17694a;padding:10px 0}
 </style>
 </head>
 <body>
@@ -47,6 +51,26 @@ button{background:#17694a;color:#fff;border:0}
   <label>Note<input id="note" maxlength="80"></label>
   <button>Add expense</button>
 </form>
+<div class="card">
+  <h2>Recurring bills</h2>
+  <div id="billsDue"></div>
+  <div id="bills"></div>
+  <details id="billBox">
+    <summary>Add a recurring bill</summary>
+    <form id="billForm">
+      <label>Name<input id="billName" maxlength="80" placeholder="Electricity" required></label>
+      <label>Amount (₹)<input type="number" id="billAmount" min="0.01" step="0.01" inputmode="decimal" required></label>
+      <label>Category<select id="billCat"></select></label>
+      <label>Paid by<select id="billPay"></select></label>
+      <label>Repeats<select id="billEvery">
+        <option value="week">Every week</option><option value="month" selected>Every month</option>
+        <option value="quarter">Every 3 months</option><option value="year">Every year</option>
+      </select></label>
+      <label>Next due date<input type="date" id="billDate" required></label>
+      <button>Add bill</button>
+    </form>
+  </details>
+</div>
 <div class="card"><h2>By category</h2><div id="cats"></div></div>
 <div class="card"><h2>Expenses</h2><div id="list"></div></div>
 <button id="export">Export all as CSV</button>
@@ -55,13 +79,18 @@ const $ = id => document.getElementById(id);
 const KEY = 'my-expenses';
 let data = {budget: 0, items: []};
 try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
+data.bills = data.bills || [];
 
-const now = new Date();
-const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
-  String(now.getDate()).padStart(2, '0')].join('-');
+const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'),
+  String(d.getDate()).padStart(2, '0')].join('-');
+const today = iso(new Date());
 $('date').value = today;
 $('month').value = today.slice(0, 7);
 $('budget').value = data.budget || '';
+$('billCat').innerHTML = $('cat').innerHTML;
+$('billCat').value = 'Bills';
+$('billPay').innerHTML = $('pay').innerHTML;
+$('billDate').value = today;
 
 const money = n => '₹' + n.toLocaleString('en-IN', {maximumFractionDigits: 2});
 
@@ -76,7 +105,56 @@ function save() {
   catch (e) { alert('Could not save. Browser storage is blocked or full.'); }
   render();
 }
+// Due date after n payments. Always counted from the first due date, so a bill
+// due on the 31st falls on the 28th in February and returns to the 31st in March.
+function dueDate(bill, n = bill.paid) {
+  const [y, m, d] = bill.start.split('-').map(Number);
+  if (bill.every === 'week') return iso(new Date(y, m - 1, d + 7 * n));
+  const month = m - 1 + n * {month: 1, quarter: 3, year: 12}[bill.every];
+  return iso(new Date(y, month, Math.min(d, new Date(y, month + 1, 0).getDate())));
+}
+function payBill(bill) {
+  const answer = prompt('Amount paid for ' + bill.name + ' (₹)', bill.amount);
+  if (answer === null) return;
+  const amount = Math.round(Number(answer) * 100) / 100;
+  if (!(amount > 0 && amount < Infinity)) { alert('Enter an amount above 0, using digits only.'); return; }
+  const date = iso(new Date());
+  data.items.push({id: Date.now(), amount, cat: bill.cat, pay: bill.pay, date, note: bill.name,
+    bill: bill.id, billNo: bill.paid});
+  bill.paid++;
+  $('month').value = date.slice(0, 7);
+  save();
+}
+function renderBills() {
+  const now = iso(new Date()), thisMonth = now.slice(0, 7);
+  let due = 0;
+  data.bills.forEach(b => {
+    for (let n = b.paid; dueDate(b, n).slice(0, 7) <= thisMonth; n++) due += b.amount;
+  });
+  $('billsDue').textContent = !data.bills.length ? 'No recurring bills yet.'
+    : due ? money(due) + ' still to pay this month' : 'All paid for this month';
+  const sorted = [...data.bills].sort((a, b) => dueDate(a).localeCompare(dueDate(b)));
+  $('bills').replaceChildren(...sorted.map(b => {
+    const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
+    const pay = el('button', 'Mark paid', 'pay'), del = el('button', 'Delete', 'del');
+    const date = dueDate(b);
+    const every = {week: 'weekly', month: 'monthly', quarter: 'every 3 months', year: 'yearly'}[b.every];
+    info.append(el('strong', b.name), el('small', money(b.amount) + ' · ' + every),
+      el('small', date < now ? 'Overdue since ' + date : date === now ? 'Due today' : 'Due ' + date,
+        date <= now ? 'late' : ''));
+    pay.onclick = () => payBill(b);
+    del.onclick = () => {
+      if (!confirm('Delete this recurring bill? Expenses already logged will stay.')) return;
+      data.bills = data.bills.filter(i => i.id !== b.id);
+      save();
+    };
+    acts.append(pay, del);
+    row.append(info, acts);
+    return row;
+  }));
+}
 function render() {
+  renderBills();
   const items = data.items.filter(x => x.date.startsWith($('month').value))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const total = items.reduce((s, x) => s + x.amount, 0);
@@ -105,6 +183,9 @@ function render() {
     del.onclick = () => {
       if (!confirm('Delete this expense?')) return;
       data.items = data.items.filter(i => i.id !== x.id);
+      // Deleting a bill's latest payment makes that bill due again.
+      const bill = data.bills.find(b => b.id === x.bill);
+      if (bill && x.billNo === bill.paid - 1) bill.paid--;
       save();
     };
     row.append(info, del);
@@ -118,6 +199,16 @@ $('form').onsubmit = e => {
     pay: $('pay').value, date: $('date').value, note: $('note').value.trim()});
   $('month').value = $('date').value.slice(0, 7);
   $('amount').value = $('note').value = '';
+  save();
+};
+$('billForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('billName').value.trim();
+  if (!name) return;
+  data.bills.push({id: Date.now(), name, amount: Number($('billAmount').value), cat: $('billCat').value,
+    pay: $('billPay').value, every: $('billEvery').value, start: $('billDate').value, paid: 0});
+  $('billName').value = $('billAmount').value = '';
+  $('billBox').open = false;
   save();
 };
 $('budget').onchange = () => { data.budget = Math.max(0, Number($('budget').value) || 0); save(); };
