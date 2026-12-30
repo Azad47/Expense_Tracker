@@ -4,7 +4,8 @@
 // All files are updated together, so nobody gets a mix of old and new ones.
 // Add every file that index.html needs to FILES, or it will be missing offline.
 const FILES = ['./', 'manifest.webmanifest', 'css/style.css',
-  'js/data.js', 'js/expenses.js', 'js/bills.js', 'js/backup.js', 'js/install.js', 'js/app.js',
+  'js/data.js', 'js/expenses.js', 'js/bills.js', 'js/categories.js', 'js/calendar.js', 'js/backup.js', 'js/install.js', 'js/city.js', 'js/app.js',
+  'js/vendor/three.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'
 ].map(f => new URL(f, self.registration.scope).href);
 const HOME = FILES[0];
@@ -15,7 +16,15 @@ const NEXT = 'costopolis-next';       // a newer version that arrived too late t
 async function download() {
   const all = await Promise.all(FILES.map(f => fetch(f, {cache: 'no-cache'})));
   if (all.some(r => !r.ok || r.redirected)) throw new Error('Incomplete download');
-  return all;
+  return all.map(r => {
+    // GitHub Pages lets browsers reuse files for 10 minutes, which could pair an old
+    // script with a new page. This makes them ask here every time instead.
+    const headers = new Headers(r.headers);
+    headers.set('Cache-Control', 'no-cache');
+    headers.delete('Content-Encoding');
+    headers.delete('Content-Length');
+    return new Response(r.body, {status: r.status, headers});
+  });
 }
 async function keep(name, all) {
   const cache = await caches.open(name);

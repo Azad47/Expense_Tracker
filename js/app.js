@@ -1,9 +1,41 @@
 // Draws the page and keeps it up to date. Loaded last.
 function render() {
+  applyCats();
+  drawMonthName();
   renderBills();
   renderBackup();
   renderExpenses();
+  renderCity();
 }
+
+// Screens. The address keeps the current one, so the phone's back button works.
+const SCREENS = {city: 'viewCity', expenses: 'viewExpenses', bills: 'viewBills', more: 'viewMore'};
+function show(name) {
+  if (!(name in SCREENS)) name = 'city';
+  if (location.hash.slice(1) !== name) location.hash = name;
+  const moved = $(SCREENS[name]).hidden;
+  for (const s in SCREENS) $(SCREENS[s]).hidden = s !== name;
+  $('months').hidden = name === 'bills' || name === 'more';
+  document.querySelectorAll('nav a').forEach(a => {
+    if (a.hash === '#' + name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (moved) document.querySelector('main').scrollTop = 0;
+  if (name === 'city') startCity();
+}
+// The Expenses tab always opens the full list.
+document.querySelector('nav a[href="#expenses"]').addEventListener('click', () => { if (onlyCat) showOnly(null); });
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+function drawTheme() {
+  const day = document.documentElement.classList.contains('day');
+  $('theme').textContent = day ? 'Night' : 'Day';
+  document.querySelector('meta[name=theme-color]').content = day ? '#cfe6f2' : '#1a2244';
+}
+$('theme').onclick = () => {
+  store.set(KEY + '-theme', document.documentElement.classList.toggle('day') ? 'day' : 'night');
+  drawTheme();
+  renderCity();
+};
 
 // Keeps dates right when the page stays open past midnight. Dates the user picked are left alone.
 function refreshDay() {
@@ -14,6 +46,7 @@ function refreshDay() {
   else if ($('date').value === old) $('date').value = today;
   if (!editingBill && $('billDate').value === old) $('billDate').value = today;
   if ($('month').value === old.slice(0, 7)) $('month').value = today.slice(0, 7);
+  drawDates();
   render();
 }
 setInterval(refreshDay, 60000);
@@ -21,4 +54,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { sy
 window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
 window.addEventListener('storage', sync);
 
+drawTheme();
+drawDates();
 render();
+if (location.hash.slice(1) in SCREENS) show(location.hash.slice(1));
+else { history.replaceState(null, '', '#city'); show('city'); }

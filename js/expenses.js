@@ -1,59 +1,122 @@
 // Expenses, the monthly summary and the CSV export.
 $('date').value = today;
 $('month').value = today.slice(0, 7);
-$('budget').value = data.budget || '';
+$('budget').value = withCommas(data.budget || '');
 
-// Editing reuses the add forms. A half-typed new expense is kept in draft and put back afterwards.
+// Quick add: a number pad and one-tap categories. Editing uses the same sheet, and a
+// half-typed new expense is kept in draft and put back afterwards.
 const FIELDS = ['amount', 'cat', 'pay', 'date', 'note'];
 let editing = null, draft = null;
-function fillForm(x) { FIELDS.forEach(f => $(f).value = x[f]); }
-function showForm() {
-  $('formTitle').hidden = $('formCancel').hidden = !editing;
-  $('formSave').textContent = editing ? 'Save changes' : 'Add expense';
+function fillForm(x) { FIELDS.forEach(f => $(f).value = x[f] === undefined ? '' : x[f]);
+  $('amount').value = withCommas(x.amount);
 }
+function showForm(error) {
+  $('formTitle').textContent = editing ? 'Edit expense' : 'Add expense';
+  $('formSave').textContent = editing ? 'Save changes' : 'Add expense';
+  $('formError').textContent = error || ($('cat').value ? '' : 'Pick a category');
+  drawDates();
+  catNames().forEach((c, i) => $('pick').children[i].setAttribute('aria-pressed', c === $('cat').value));
+}
+function press(key) {
+  let v = $('amount').value.replace(/,/g, '');
+  if (key === '⌫') v = v.slice(0, -1);
+  else if (key === '.') v = v.includes('.') ? v : (v || '0') + '.';
+  else if (/\.\d\d$/.test(v) || /^\d{9}$/.test(v)) return;
+  else v = v === '0' ? key : v + key;
+  $('amount').value = withCommas(v);
+  showForm();
+}
+['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].forEach(key => {
+  const b = el('button', key);
+  b.type = 'button';
+  if (key === '⌫') b.setAttribute('aria-label', 'Delete last digit');
+  if (key === '.') b.setAttribute('aria-label', 'Decimal point');
+  b.onclick = () => press(key);
+  $('pad').append(b);
+});
+function clearForm() {
+  $('amount').value = $('note').value = $('cat').value = '';
+  $('date').value = today;
+}
+function openSheet() {
+  showForm();
+  $('sheet').showModal();
+  $('sheet').scrollTop = 0;
+  $('amount').focus();
+}
+function addExpense() {
+  // Starts with the category being looked at, if any.
+  const looking = !$('viewCity').hidden ? selected : onlyCat;
+  if (!$('cat').value && looking) $('cat').value = looking;
+  openSheet();
+}
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = addExpense);
 function editExpense(x) {
   draft = draft || Object.fromEntries(FIELDS.map(f => [f, $(f).value]));
   editing = x;
   fillForm(x);
-  showForm();
-  $('form').scrollIntoView();
-  $('amount').focus({preventScroll: true});
+  openSheet();
 }
 function stopEditing() {
   if (!editing) return;
   fillForm(draft);
   editing = draft = null;
-  showForm();
+  $('sheet').close();
 }
-$('formCancel').onclick = stopEditing;
+$('sheet').onclose = stopEditing;
+$('formCancel').onclick = () => {
+  if (editing) return stopEditing();
+  clearForm();
+  $('sheet').close();
+};
+
+let onlyCat = null; // category the list is narrowed to
+function showOnly(cat) {
+  onlyCat = cat;
+  render();
+  document.querySelector('main').scrollTop = 0;
+}
+$('showAll').onclick = () => showOnly(null);
+// Rounded to paise, because adding decimals drifts (0.1 + 0.2 is not quite 0.3).
+const addUp = list => Math.round(list.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+const monthItems = () => data.items.filter(x => x.date.startsWith($('month').value + '-'));
 
 function renderExpenses() {
-  const items = data.items.filter(x => x.date.startsWith($('month').value))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  const total = items.reduce((s, x) => s + x.amount, 0);
+  const items = monthItems().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const shown = onlyCat ? items.filter(x => groupOf(x) === onlyCat) : items;
+  const total = addUp(items);
   const left = data.budget - total;
-  $('total').textContent = money(total);
-  $('left').textContent = !data.budget ? 'No budget set'
+  // With one category picked, this screen shows only that category.
+  $('oneCat').hidden = $('showAll').hidden = !onlyCat;
+  $('allCats').hidden = $('budgetLine').hidden = !!onlyCat;
+  if (onlyCat) $('oneCat').replaceChildren(dot(onlyCat), onlyCat);
+  $('total').textContent = money(addUp(shown));
+  $('left').textContent = onlyCat ? plural(shown.length, 'expense') : !data.budget ? 'No budget set'
     : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
   $('budgetBar').style.width = data.budget ? Math.min(100, total / data.budget * 100) + '%' : '0';
-  $('budgetBar').className = data.budget && left < 0 ? 'over' : '';
+  document.documentElement.classList.toggle('over', data.budget > 0 && left < 0);
 
-  const sums = {};
-  items.forEach(x => sums[x.cat] = (sums[x.cat] || 0) + x.amount);
+  const sums = Object.create(null);
+  items.forEach(x => sums[groupOf(x)] = (sums[groupOf(x)] || 0) + x.amount);
   $('cats').replaceChildren(...Object.entries(sums).sort((a, b) => b[1] - a[1]).map(([c, n]) => {
-    const box = el('div'), row = el('div', '', 'row'), bar = el('div', '', 'bar'), fill = el('div');
-    row.append(el('span', c), el('span', money(n)));
+    const box = el('button'), row = el('div', '', 'row'), bar = el('div', '', 'bar'), fill = el('div'), name = el('span');
+    name.append(dot(c), c);
+    row.append(name, el('span', money(n)));
+    fill.style.background = CATS[c];
+    box.onclick = () => showOnly(c);
     fill.style.width = n / total * 100 + '%';
     bar.append(fill);
     box.append(row, bar);
     return box;
   }));
 
-  $('list').replaceChildren(...items.map(x => {
+  if (!items.length) $('cats').textContent = 'Nothing yet.';
+
+  $('list').replaceChildren(...shown.map(x => {
     const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
     const edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
     info.append(el('strong', money(x.amount) + ' · ' + x.cat),
-      el('small', [x.date, x.pay, x.note].filter(Boolean).join(' · ')));
+      el('small', [niceDate(x.date), x.pay, x.note].filter(Boolean).join(' · ')));
     edit.onclick = () => editExpense(x);
     del.onclick = () => {
       if (!confirm('Delete this expense?')) return;
@@ -71,11 +134,15 @@ function renderExpenses() {
     row.append(info, acts);
     return row;
   }));
-  if (!items.length) $('list').textContent = 'Nothing logged this month.';
+  if (!shown.length) $('list').textContent = 'Nothing logged this month.';
 }
 $('form').onsubmit = e => {
   e.preventDefault();
-  const x = {amount: Number($('amount').value), cat: $('cat').value,
+  const amount = amountIn('amount');
+  if (!(amount > 0)) return showForm('Enter an amount first');
+  if (!$('cat').value) return showForm('Pick a category first');
+  if (!$('date').value) return showForm('Pick a date first');
+  const x = {amount, cat: $('cat').value,
     pay: $('pay').value, date: $('date').value, note: $('note').value.trim()};
   $('month').value = x.date.slice(0, 7);
   if (editing) {
@@ -83,13 +150,19 @@ $('form').onsubmit = e => {
     stopEditing();
   } else {
     data.items.push({id: Date.now(), ...x});
-    $('amount').value = $('note').value = '';
+    clearForm();
+    $('sheet').close();
+    selected = x.cat;
   }
+  if (x.cat !== onlyCat) onlyCat = null;
   save();
+  if (selected === x.cat && !$('viewCity').hidden) selectCat(x.cat); // brings its button into view
 };
 
-$('budget').onchange = () => { data.budget = Math.max(0, Number($('budget').value) || 0); save(); };
-$('month').onchange = () => render();
+$('budget').onchange = () => { data.budget = amountIn('budget'); save(); };
+function moveMonth(by) { pickMonth(shiftMonth($('month').value, by)); }
+$('prevMonth').onclick = () => moveMonth(-1);
+$('nextMonth').onclick = () => moveMonth(1);
 $('export').onclick = () => {
   const q = v => {
     v = String(v);

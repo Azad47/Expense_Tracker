@@ -2,111 +2,202 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Costopolis</title>
-<meta name="description" content="Track your expenses and recurring bills. Your data stays on your device.">
-<meta name="theme-color" content="#f4f5f2">
+<meta name="description" content="Track your spending and recurring expenses. Your data stays on your device.">
+<meta name="theme-color" content="#1a2244">
 <meta name="apple-mobile-web-app-title" content="Costopolis">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css">
+<!-- ?v=2 keeps people updating from the first version from getting its old scripts -->
+<link rel="stylesheet" href="css/style.css?v=2">
+<script>try { if (localStorage.getItem('my-expenses-theme') === 'day') document.documentElement.classList.add('day'); } catch (e) {}</script>
 </head>
 <body>
-<h1><img src="icons/icon-192.png" alt="" width="32" height="32">Costopolis</h1>
+<header>
+  <h1><img src="icons/icon-192.png" alt="" width="30" height="30">Costopolis</h1>
+  <button class="pill" id="theme"></button>
+</header>
 <div class="card notice" id="damaged" hidden>
-  <p><strong>Some saved data could not be read.</strong> Anything readable is shown below. If you have a backup, you can restore it.</p>
-  <button id="damagedSave">Download the unreadable data</button>
-  <button class="cancel" id="damagedClear">Dismiss</button>
+  <p><strong>Some saved data could not be read.</strong> Anything readable is still here. If you have a backup, you can restore it in More.</p>
+  <button class="main" id="damagedSave">Download the unreadable data</button>
+  <button class="quiet" id="damagedClear">Dismiss</button>
 </div>
-<div class="card notice" id="nudge" hidden>
+<div class="card notice slim" id="nudge" hidden>
   <p id="nudgeText"></p>
-  <button id="nudgeGo">Back up now</button>
+  <button class="pill" id="nudgeGo">Back up now</button>
 </div>
-<div class="card">
-  <label>Month<input type="month" id="month"></label>
-  <div class="total" id="total"></div>
-  <div id="left"></div>
-  <div class="bar"><div id="budgetBar"></div></div>
-  <label>Monthly budget (₹)<input type="number" id="budget" min="0" inputmode="decimal"></label>
+<div id="months">
+  <button id="prevMonth" aria-label="Previous month">‹</button>
+  <button id="monthName" aria-haspopup="dialog"></button><input type="hidden" id="month">
+  <button id="nextMonth" aria-label="Next month">›</button>
 </div>
-<form class="card" id="form">
-  <h2 id="formTitle" hidden>Edit expense</h2>
-  <label>Amount (₹)<input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" required></label>
-  <label>Category<select id="cat">
-    <option>Food</option><option>Groceries</option><option>Travel</option>
-    <option>Bills</option><option>Rent</option><option>Shopping</option>
-    <option>Health</option><option>Fun</option><option>Other</option>
-  </select></label>
-  <label>Paid by<select id="pay">
-    <option>UPI</option><option>Card</option><option>Cash</option><option>Bank transfer</option>
-  </select></label>
-  <label>Date<input type="date" id="date" required></label>
-  <label>Note<input id="note" maxlength="80"></label>
-  <button id="formSave">Add expense</button>
-  <button type="button" class="cancel" id="formCancel" hidden>Cancel</button>
-</form>
-<div class="card">
-  <h2>Recurring bills</h2>
-  <div id="billsDue"></div>
-  <div id="bills"></div>
-  <details id="billBox">
-    <summary id="billTitle">Add a recurring bill</summary>
+
+<main>
+<section id="viewCity" aria-label="City">
+  <div class="total" id="cityLeft"></div>
+  <div class="soft" id="citySub"></div>
+  <div id="stage">
+    <canvas id="canvas" role="img" hidden></canvas>
+    <div id="flat" hidden></div>
+    <div id="tag" hidden></div>
+    <p id="building" class="soft">Building your city…</p>
+    <div id="cityInfo"><div id="infoText" aria-live="polite"></div><button class="pill" id="seeList" hidden>See expenses</button></div>
+  </div>
+  <div id="chips"></div>
+  <button class="main" data-add>Add expense</button>
+</section>
+
+<section id="viewExpenses" aria-label="Expenses" hidden>
+  <div class="card">
+    <div class="row"><h2 id="oneCat" hidden></h2><button class="pill" id="showAll" hidden>Show all</button></div>
+    <div class="total" id="total"></div>
+    <div class="soft" id="left"></div>
+    <div class="bar" id="budgetLine"><div id="budgetBar"></div></div>
+  </div>
+  <button class="main" data-add>Add expense</button>
+  <div class="card" id="allCats"><h2>By category</h2><div id="cats"></div></div>
+  <div class="card">
+    <h2>Expenses</h2>
+    <div id="list"></div>
+  </div>
+</section>
+
+<section id="viewBills" aria-label="Recurring expenses" hidden>
+  <div class="card">
+    <h2>Recurring expenses</h2>
+    <div class="soft" id="billsDue"></div>
+    <div id="bills"></div>
+  </div>
+  <details class="card" id="billBox">
+    <summary id="billTitle">Add a recurring expense</summary>
     <form id="billForm">
       <label>Name<input id="billName" maxlength="80" placeholder="Electricity" required></label>
-      <label>Amount (₹)<input type="number" id="billAmount" min="0.01" step="0.01" inputmode="decimal" required></label>
+      <label>Amount (₹)<input id="billAmount" inputmode="decimal" autocomplete="off" maxlength="20" required></label>
       <label>Category<select id="billCat"></select></label>
       <label>Paid by<select id="billPay"></select></label>
       <label>Repeats<select id="billEvery">
         <option value="week">Every week</option><option value="month" selected>Every month</option>
         <option value="quarter">Every 3 months</option><option value="year">Every year</option>
       </select></label>
-      <label>Next due date<input type="date" id="billDate" required></label>
-      <button id="billSave">Add bill</button>
-      <button type="button" class="cancel" id="billCancel" hidden>Cancel</button>
+      <div class="field"><span id="billDateLabel">Next due date</span><button type="button" class="date" id="billDateButton" aria-labelledby="billDateLabel billDateButton"></button><input type="hidden" id="billDate"></div>
+      <button class="main" id="billSave">Add recurring expense</button>
+      <button type="button" class="quiet" id="billCancel" hidden>Cancel</button>
     </form>
   </details>
-</div>
-<div class="card"><h2>By category</h2><div id="cats"></div></div>
-<div class="card"><h2>Expenses</h2><div id="list"></div></div>
-<div class="card" id="install" hidden>
-  <h2>Install the app</h2>
-  <p id="installText">Put Costopolis on your home screen. It opens like an app and works without internet.</p>
-  <button id="installGo" hidden>Install Costopolis</button>
-</div>
-<div class="card" id="backup">
-  <h2>Backup</h2>
-  <p>Your expenses are saved only in this browser. Keep a backup somewhere else, such as Google Drive, in case you lose this device or clear your browser.</p>
-  <p class="muted" id="backupInfo"></p>
-  <button id="backupSend" hidden>Send backup to Drive, WhatsApp…</button>
-  <button id="backupSave">Download backup</button>
-  <button class="second" id="restorePick">Restore a backup</button>
-  <button class="cancel" id="restoreUndo" hidden>Undo last restore</button>
-  <input type="file" id="restoreFile" aria-label="Backup file" hidden>
-</div>
-<button id="export">Export all as CSV</button>
+</section>
+
+<section id="viewMore" aria-label="More" hidden>
+  <div class="card">
+    <h2>Budget</h2>
+    <label>Monthly budget (₹)<input id="budget" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="Not set"></label>
+  </div>
+  <div class="card">
+    <h2>Categories</h2>
+    <div id="catList"></div>
+    <button class="second" id="catAdd">Add a category</button>
+  </div>
+  <div class="card" id="install" hidden>
+    <h2>Install the app</h2>
+    <p id="installText">Put Costopolis on your home screen. It opens like an app and works without internet.</p>
+    <button class="main" id="installGo" hidden>Install Costopolis</button>
+  </div>
+  <div class="card" id="backup">
+    <h2>Backup</h2>
+    <p>Your expenses are saved only in this browser. Keep a backup somewhere else, such as Google Drive, in case you lose this device or clear your browser.</p>
+    <p class="soft" id="backupInfo"></p>
+    <button class="main" id="backupSend" hidden>Send backup to Drive, WhatsApp…</button>
+    <button class="main" id="backupSave">Download backup</button>
+    <button class="second" id="restorePick">Restore a backup</button>
+    <button class="quiet" id="restoreUndo" hidden>Undo last restore</button>
+    <input type="file" id="restoreFile" aria-label="Backup file" hidden>
+  </div>
+  <div class="card">
+    <h2>City</h2>
+    <label class="check"><input type="checkbox" id="simple"> Simple city, for slower phones</label>
+    <p class="soft">Shows flat buildings instead of 3D.</p>
+  </div>
+  <div class="card">
+    <h2>Spreadsheet</h2>
+    <button class="second" id="export">Export all as CSV</button>
+  </div>
+</section>
+</main>
+
+<nav aria-label="Screens">
+  <a href="#city">City</a><a href="#expenses">Expenses</a><a href="#bills">Recurring<span id="billsBadge" hidden></span></a><a href="#more">More</a>
+</nav>
+
+<dialog id="sheet" aria-labelledby="formTitle">
+  <form id="form" novalidate>
+    <h2 id="formTitle">Add expense</h2>
+    <div class="amount"><span>₹</span><input id="amount" aria-label="Amount in rupees" inputmode="none" autocomplete="off" placeholder="0" maxlength="20"></div>
+    <div id="formError" class="soft" aria-live="polite"></div>
+    <select id="cat" hidden></select>
+    <div id="pick" role="group" aria-label="Category"></div>
+    <div class="pair">
+      <div class="field"><span id="dateLabel">Date</span><button type="button" class="date" id="dateButton" aria-labelledby="dateLabel dateButton"></button><input type="hidden" id="date"></div>
+      <label>Paid by<select id="pay">
+        <option>UPI</option><option>Card</option><option>Cash</option><option>Bank transfer</option>
+      </select></label>
+    </div>
+    <input id="note" maxlength="80" placeholder="Note (optional)" aria-label="Note">
+    <div id="pad"></div>
+    <button class="main" id="formSave">Add expense</button>
+    <button type="button" class="quiet" id="formCancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="catBox" aria-labelledby="catTitle">
+  <form id="catForm" novalidate>
+    <h2 id="catTitle"></h2>
+    <label>Name<input id="catName" maxlength="20" autocomplete="off"></label>
+    <div id="catIdeas"></div>
+    <div id="catColors" role="group" aria-label="Colour"></div>
+    <div id="catError" class="soft" aria-live="polite"></div>
+    <button class="main" id="catSave">Save category</button>
+    <button type="button" class="quiet" id="catCancel">Cancel</button>
+    <button type="button" class="quiet del" id="catDelete" hidden>Delete category</button>
+  </form>
+</dialog>
 <dialog id="paidBox" aria-labelledby="paidTitle">
   <form id="paidForm">
     <h2 id="paidTitle"></h2>
-    <label>Amount paid (₹)<input type="number" id="paidAmount" min="0.01" step="0.01" inputmode="decimal" required></label>
-    <label>Paid on<input type="date" id="paidDate" required></label>
-    <button>Save payment</button>
-    <button type="button" class="cancel" id="paidCancel">Cancel</button>
+    <label>Amount paid (₹)<input id="paidAmount" inputmode="decimal" autocomplete="off" maxlength="20" required></label>
+    <div class="field"><span id="paidDateLabel">Paid on</span><button type="button" class="date" id="paidDateButton" aria-labelledby="paidDateLabel paidDateButton"></button><input type="hidden" id="paidDate"></div>
+    <button class="main">Save payment</button>
+    <button type="button" class="quiet" id="paidCancel">Cancel</button>
   </form>
+</dialog>
+<dialog id="monthBox" aria-label="Pick a month">
+  <div class="turn"><button id="prevYear" aria-label="Previous year">‹</button><h2 id="yearName" aria-live="polite"></h2><button id="nextYear" aria-label="Next year">›</button></div>
+  <div id="yearGrid"></div>
+  <button class="second" id="thisMonth">This month</button>
+  <button class="quiet" id="monthClose">Close</button>
+</dialog>
+<dialog id="dayBox" aria-label="Pick a date">
+  <div id="dayQuick"></div>
+  <div class="turn"><button id="prevDays" aria-label="Previous month">‹</button><h2 id="dayTitle" aria-live="polite"></h2><button id="nextDays" aria-label="Next month">›</button></div>
+  <div id="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+  <div id="dayGrid"></div>
+  <button class="quiet" id="dayClose">Cancel</button>
 </dialog>
 <dialog id="restoreBox" aria-labelledby="restoreTitle">
   <h2 id="restoreTitle">Restore this backup?</h2>
   <p id="restoreNew"></p>
   <p id="restoreOld"></p>
-  <p class="muted">The backup will replace what is here now. You can undo this afterwards.</p>
-  <button id="restoreGo">Restore backup</button>
-  <button class="cancel" id="restoreCancel">Cancel</button>
+  <p class="soft">The backup will replace what is here now. You can undo this afterwards.</p>
+  <button class="main" id="restoreGo">Restore backup</button>
+  <button class="quiet" id="restoreCancel">Cancel</button>
 </dialog>
-<script src="js/data.js"></script>
-<script src="js/expenses.js"></script>
-<script src="js/bills.js"></script>
-<script src="js/backup.js"></script>
-<script src="js/install.js"></script>
-<script src="js/app.js"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/expenses.js?v=2"></script>
+<script src="js/bills.js?v=2"></script>
+<script src="js/categories.js?v=2"></script>
+<script src="js/calendar.js?v=2"></script>
+<script src="js/backup.js?v=2"></script>
+<script src="js/install.js?v=2"></script>
+<script src="js/city.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>

@@ -43,9 +43,9 @@ $('backupSend').onclick = async () => {
 };
 try { $('backupSend').hidden = !navigator.canShare({files: [backupFile()]}); } catch (e) {}
 if (!$('backupSend').hidden) $('backupSave').className = 'second';
-$('nudgeGo').onclick = () => $('backup').scrollIntoView();
+$('nudgeGo').onclick = () => { show('more'); $('backup').scrollIntoView(); };
 
-const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'recurring bill');
+const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'recurring expense');
 let restoring = null;
 $('restorePick').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = async () => {
@@ -71,7 +71,7 @@ function replaceData(next) {
   resetBillForm();
   data = next;
   if (!save()) { data = old; render(); return false; }
-  $('budget').value = data.budget || '';
+  $('budget').value = withCommas(data.budget || '');
   return true;
 }
 $('restoreGo').onclick = () => {

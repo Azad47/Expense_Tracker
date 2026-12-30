@@ -1,6 +1,4 @@
-// Recurring bills: due dates, payments and editing.
-$('billCat').innerHTML = $('cat').innerHTML;
-$('billCat').value = 'Bills';
+// Recurring expenses (called bills in the code and the saved data): due dates, payments and editing.
 $('billPay').innerHTML = $('pay').innerHTML;
 $('billDate').value = today;
 
@@ -19,16 +17,18 @@ let paying = null;
 function payBill(bill) {
   paying = bill;
   $('paidTitle').textContent = 'Pay ' + bill.name;
-  $('paidAmount').value = bill.amount;
+  $('paidAmount').value = withCommas(bill.amount);
   $('paidDate').value = $('paidDate').max = iso(new Date());
+  drawDates();
   $('paidBox').showModal();
 }
 $('paidBox').onclose = () => { paying = null; };
 $('paidCancel').onclick = () => $('paidBox').close();
 $('paidForm').onsubmit = e => {
   e.preventDefault();
+  if (!needAmount('paidAmount')) return;
   const date = $('paidDate').value;
-  data.items.push({id: Date.now(), amount: Number($('paidAmount').value), cat: paying.cat, pay: paying.pay,
+  data.items.push({id: Date.now(), amount: amountIn('paidAmount'), cat: paying.cat, pay: paying.pay,
     date, note: paying.name, bill: paying.id, billNo: paying.paid});
   paying.paid++;
   if (editingBill === paying) resetBillForm(); // its due date has moved
@@ -39,14 +39,15 @@ $('paidForm').onsubmit = e => {
 
 let editingBill = null;
 function showBillForm() {
-  $('billTitle').textContent = editingBill ? 'Edit bill' : 'Add a recurring bill';
-  $('billSave').textContent = editingBill ? 'Save changes' : 'Add bill';
+  drawDates();
+  $('billTitle').textContent = editingBill ? 'Edit recurring expense' : 'Add a recurring expense';
+  $('billSave').textContent = editingBill ? 'Save changes' : 'Add recurring expense';
   $('billCancel').hidden = !editingBill;
 }
 function editBill(b) {
   editingBill = b;
   $('billName').value = b.name;
-  $('billAmount').value = b.amount;
+  $('billAmount').value = withCommas(b.amount);
   $('billCat').value = b.cat;
   $('billPay').value = b.pay;
   $('billEvery').value = b.every;
@@ -59,7 +60,7 @@ function editBill(b) {
 function resetBillForm() {
   editingBill = null;
   $('billName').value = $('billAmount').value = '';
-  $('billCat').value = 'Bills';
+  $('billCat').value = billDefault();
   $('billPay').selectedIndex = 0;
   $('billEvery').value = 'month';
   $('billDate').value = today;
@@ -68,13 +69,22 @@ function resetBillForm() {
 }
 $('billCancel').onclick = resetBillForm;
 
-function renderBills() {
-  const now = iso(new Date()), thisMonth = now.slice(0, 7);
-  let due = 0;
+// Unpaid amounts up to the end of this month, by category.
+function unpaidBills() {
+  const thisMonth = iso(new Date()).slice(0, 7), sums = Object.create(null);
   data.bills.forEach(b => {
-    for (let n = b.paid; dueDate(b, n).slice(0, 7) <= thisMonth; n++) due += b.amount;
+    for (let n = b.paid; dueDate(b, n).slice(0, 7) <= thisMonth; n++) sums[groupOf(b)] = (sums[groupOf(b)] || 0) + b.amount;
   });
-  $('billsDue').textContent = !data.bills.length ? 'No recurring bills yet.'
+  return sums;
+}
+function renderBills() {
+  const now = iso(new Date());
+  const due = Object.values(unpaidBills()).reduce((s, n) => s + n, 0);
+  const late = data.bills.filter(b => dueDate(b) <= now).length;
+  $('billsBadge').hidden = !late;
+  $('billsBadge').textContent = late;
+  $('billsBadge').setAttribute('aria-label', late + ' due');
+  $('billsDue').textContent = !data.bills.length ? 'Rent, subscriptions, gym fees: add what repeats and see when it is due.'
     : due ? money(due) + ' still to pay this month' : 'All paid for this month';
   const sorted = [...data.bills].sort((a, b) => dueDate(a).localeCompare(dueDate(b)));
   $('bills').replaceChildren(...sorted.map(b => {
@@ -83,12 +93,12 @@ function renderBills() {
     const date = dueDate(b);
     const every = {week: 'weekly', month: 'monthly', quarter: 'every 3 months', year: 'yearly'}[b.every];
     info.append(el('strong', b.name), el('small', money(b.amount) + ' · ' + every),
-      el('small', date < now ? 'Overdue since ' + date : date === now ? 'Due today' : 'Due ' + date,
+      el('small', date < now ? 'Overdue since ' + niceDate(date) : date === now ? 'Due today' : 'Due ' + niceDate(date),
         date <= now ? 'late' : ''));
     pay.onclick = () => payBill(b);
     edit.onclick = () => editBill(b);
     del.onclick = () => {
-      if (!confirm('Delete this recurring bill? Expenses already logged will stay.')) return;
+      if (!confirm('Delete this recurring expense? Expenses already logged will stay.')) return;
       data.bills = data.bills.filter(i => i.id !== b.id);
       if (editingBill === b) resetBillForm();
       save();
@@ -102,8 +112,8 @@ function renderBills() {
 $('billForm').onsubmit = e => {
   e.preventDefault();
   const name = $('billName').value.trim();
-  if (!name) return;
-  const b = {name, amount: Number($('billAmount').value), cat: $('billCat').value,
+  if (!name || !needAmount('billAmount')) return;
+  const b = {name, amount: amountIn('billAmount'), cat: $('billCat').value,
     pay: $('billPay').value, every: $('billEvery').value};
   const start = $('billDate').value;
   if (!editingBill) data.bills.push({id: Date.now(), ...b, start, paid: 0});

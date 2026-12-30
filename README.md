@@ -1,6 +1,6 @@
 # Costopolis
 
-A small expense tracker with monthly budgets, recurring bills, backup and offline use.
+A small expense tracker with monthly budgets, recurring expenses, custom categories, backup and offline use.
 It is a plain website: no accounts, no server and no build step. Everything a person enters
 stays in their own browser.
 
@@ -12,10 +12,14 @@ stays in their own browser.
 | `css/style.css` | All styling |
 | `js/data.js` | Shared helpers, and loading, checking and saving data |
 | `js/expenses.js` | Expenses, monthly summary, CSV export |
-| `js/bills.js` | Recurring bills |
+| `js/bills.js` | Recurring expenses |
+| `js/categories.js` | Adding, editing and deleting categories |
+| `js/calendar.js` | Month and date pickers |
 | `js/backup.js` | Backup and restore |
 | `js/install.js` | Install button and offline setup |
-| `js/app.js` | Draws the page; loaded last |
+| `js/city.js` | The 3D city, and the flat one for slower phones |
+| `js/app.js` | Draws the page and switches screens; loaded last |
+| `js/vendor/three.min.js` | three.js r128 (MIT licence), used by the city |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Phone install and offline use |
 | `prototypes/city.html` | 3D city experiment with sample numbers |
 
