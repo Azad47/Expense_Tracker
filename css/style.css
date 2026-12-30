@@ -1,0 +1,31 @@
+*{box-sizing:border-box}
+body{font:16px system-ui;margin:0 auto;max-width:480px;padding:16px;background:#f4f5f2;color:#1d2a24}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:20px;display:flex;align-items:center;gap:10px}
+h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:14px;margin-bottom:10px}
+input,select,button{font:inherit;width:100%;padding:11px;border:1px solid #bcc6c0;border-radius:9px;background:#fff;color:inherit}
+label input,label select{margin-top:4px}
+button{background:#17694a;color:#fff;border:0}
+.total{font-size:32px;font-weight:700}
+.bar{height:8px;background:#e3e8e5;border-radius:4px;overflow:hidden;margin:6px 0 12px}
+.bar div{height:100%;background:#17694a}
+.bar .over{background:#b3261e}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item{padding:10px 0;border-top:1px solid #e3e8e5}
+.item small{display:block;color:#59675f}
+.del{width:auto;background:none;color:#b3261e}
+.pay{width:auto;white-space:nowrap}
+.edit{width:auto;background:none;color:#17694a}
+.cancel{background:none;color:#59675f;margin-top:8px}
+.acts{display:flex;flex-shrink:0}
+.bill .acts{margin-top:8px}
+[hidden]{display:none!important}
+.notice{background:#fff4d9;border:1px solid #e6c878}
+.notice p,#install p,#backup p{margin:0 0 10px}
+.muted{font-size:14px;color:#59675f}
+.second{background:#fff;color:#17694a;border:1px solid #17694a;margin-top:8px}
+dialog{border:0;border-radius:14px;padding:16px;width:min(340px,calc(100% - 32px));color:inherit}
+dialog::backdrop{background:#0007}
+.item small.late{color:#b3261e;font-weight:600}
+summary{cursor:pointer;color:#17694a;padding:10px 0}
