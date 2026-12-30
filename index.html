@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Costopolis</title>
-<meta name="description" content="Track your spending and recurring expenses. Your data stays on your device.">
+<meta name="description" content="Track your spending and regular payments. Your data stays on your device.">
 <meta name="theme-color" content="#1a2244">
 <meta name="apple-mobile-web-app-title" content="Costopolis">
 <link rel="manifest" href="manifest.webmanifest">
@@ -61,17 +61,18 @@
   <div class="card">
     <h2>Expenses</h2>
     <div id="list"></div>
+    <button class="second" id="moreList" hidden></button>
   </div>
 </section>
 
-<section id="viewBills" aria-label="Recurring expenses" hidden>
+<section id="viewBills" aria-label="Upcoming payments" hidden>
   <div class="card">
-    <h2>Recurring expenses</h2>
+    <h2>Upcoming payments</h2>
     <div class="soft" id="billsDue"></div>
     <div id="bills"></div>
   </div>
   <details class="card" id="billBox">
-    <summary id="billTitle">Add a recurring expense</summary>
+    <summary id="billTitle">Add a regular payment</summary>
     <form id="billForm">
       <label>Name<input id="billName" maxlength="80" placeholder="Electricity" required></label>
       <label>Amount (₹)<input id="billAmount" inputmode="decimal" autocomplete="off" maxlength="20" required></label>
@@ -82,7 +83,7 @@
         <option value="quarter">Every 3 months</option><option value="year">Every year</option>
       </select></label>
       <div class="field"><span id="billDateLabel">Next due date</span><button type="button" class="date" id="billDateButton" aria-labelledby="billDateLabel billDateButton"></button><input type="hidden" id="billDate"></div>
-      <button class="main" id="billSave">Add recurring expense</button>
+      <button class="main" id="billSave">Add payment</button>
       <button type="button" class="quiet" id="billCancel" hidden>Cancel</button>
     </form>
   </details>
@@ -126,7 +127,7 @@
 </main>
 
 <nav aria-label="Screens">
-  <a href="#city">City</a><a href="#expenses">Expenses</a><a href="#bills">Recurring<span id="billsBadge" hidden></span></a><a href="#more">More</a>
+  <a href="#city">City</a><a href="#expenses">Expenses</a><a href="#bills">Upcoming<span id="billsBadge" hidden></span></a><a href="#more">More</a>
 </nav>
 
 <dialog id="sheet" aria-labelledby="formTitle">

@@ -45,7 +45,7 @@ try { $('backupSend').hidden = !navigator.canShare({files: [backupFile()]}); } c
 if (!$('backupSend').hidden) $('backupSave').className = 'second';
 $('nudgeGo').onclick = () => { show('more'); $('backup').scrollIntoView(); };
 
-const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'recurring expense');
+const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'regular payment');
 let restoring = null;
 $('restorePick').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = async () => {

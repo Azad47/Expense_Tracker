@@ -22,8 +22,8 @@ function show(name) {
   if (moved) document.querySelector('main').scrollTop = 0;
   if (name === 'city') startCity();
 }
-// The Expenses tab always opens the full list.
-document.querySelector('nav a[href="#expenses"]').addEventListener('click', () => { if (onlyCat) showOnly(null); });
+// The Expenses tab always opens on every category, latest first.
+document.querySelector('nav a[href="#expenses"]').addEventListener('click', () => { fullList = false; showOnly(null); });
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
 function drawTheme() {

@@ -1,7 +1,7 @@
 {
   "name": "Costopolis",
   "short_name": "Costopolis",
-  "description": "Track your expenses and recurring bills. Your data stays on your device.",
+  "description": "Track your spending and regular payments. Your data stays on your device.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

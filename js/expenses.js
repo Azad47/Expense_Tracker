@@ -71,6 +71,10 @@ $('formCancel').onclick = () => {
 };
 
 let onlyCat = null; // category the list is narrowed to
+// The full list starts with the latest few; a single category always shows everything.
+const LATEST = 5;
+let fullList = false;
+$('moreList').onclick = () => { fullList = !fullList; render(); };
 function showOnly(cat) {
   onlyCat = cat;
   render();
@@ -91,8 +95,8 @@ function renderExpenses() {
   $('allCats').hidden = $('budgetLine').hidden = !!onlyCat;
   if (onlyCat) $('oneCat').replaceChildren(dot(onlyCat), onlyCat);
   $('total').textContent = money(addUp(shown));
-  $('left').textContent = onlyCat ? plural(shown.length, 'expense') : !data.budget ? 'No budget set'
-    : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
+  $('left').textContent = onlyCat ? plural(shown.length, 'expense') : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
+  if (!onlyCat && !data.budget) $('left').replaceChildren(budgetLink());
   $('budgetBar').style.width = data.budget ? Math.min(100, total / data.budget * 100) + '%' : '0';
   document.documentElement.classList.toggle('over', data.budget > 0 && left < 0);
 
@@ -112,7 +116,7 @@ function renderExpenses() {
 
   if (!items.length) $('cats').textContent = 'Nothing yet.';
 
-  $('list').replaceChildren(...shown.map(x => {
+  $('list').replaceChildren(...(onlyCat || fullList ? shown : shown.slice(0, LATEST)).map(x => {
     const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
     const edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
     info.append(el('strong', money(x.amount) + ' · ' + x.cat),
@@ -134,6 +138,8 @@ function renderExpenses() {
     row.append(info, acts);
     return row;
   }));
+  $('moreList').hidden = !!onlyCat || shown.length <= LATEST;
+  $('moreList').textContent = fullList ? 'Show latest ' + LATEST : 'Show all ' + plural(shown.length, 'expense');
   if (!shown.length) $('list').textContent = 'Nothing logged this month.';
 }
 $('form').onsubmit = e => {
@@ -159,6 +165,11 @@ $('form').onsubmit = e => {
   if (selected === x.cat && !$('viewCity').hidden) selectCat(x.cat); // brings its button into view
 };
 
+function budgetLink() {
+  const b = el('button', 'Set a budget', 'link');
+  b.onclick = () => { show('more'); $('budget').focus(); };
+  return b;
+}
 $('budget').onchange = () => { data.budget = amountIn('budget'); save(); };
 function moveMonth(by) { pickMonth(shiftMonth($('month').value, by)); }
 $('prevMonth').onclick = () => moveMonth(-1);

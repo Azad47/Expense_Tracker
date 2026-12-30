@@ -110,7 +110,7 @@ function moveCat(from, to) {
 $('catDelete').onclick = () => {
   const name = editingCat.name;
   const n = data.items.filter(x => x.cat === name).length, m = data.bills.filter(x => x.cat === name).length;
-  const used = [n && plural(n, 'expense'), m && plural(m, 'recurring expense')].filter(Boolean).join(' and ');
+  const used = [n && plural(n, 'expense'), m && plural(m, 'regular payment')].filter(Boolean).join(' and ');
   if (!confirm('Delete ' + name + '?' + (used ? ' Its ' + used + ' will move to Other. This cannot be undone.' : ''))) return;
   moveCat(name, 'Other');
   data.cats = data.cats.filter(c => c.name !== name);

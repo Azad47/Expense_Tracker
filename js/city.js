@@ -19,9 +19,9 @@ function renderCity() {
   now = countCity();
   const left = data.budget - now.total, after = left - now.due;
   $('cityLeft').textContent = !data.budget ? money(now.total) + ' spent' : left >= 0 ? money(left) + ' left' : money(-left) + ' over';
-  $('citySub').textContent = (!data.budget ? (now.due ? money(now.due) + ' still due · ' : '') + 'Set a budget in More'
-    : (now.due ? (after >= 0 ? money(after) + ' after dues · ' : money(-after) + ' short after dues · ') : '')
-      + money(now.total) + ' of ' + money(data.budget) + ' spent');
+  if (!data.budget) $('citySub').replaceChildren(now.due ? money(now.due) + ' still due · ' : '', budgetLink());
+  else $('citySub').textContent = (now.due ? (after >= 0 ? money(after) + ' after dues · ' : money(-after) + ' short after dues · ') : '')
+      + money(now.total) + ' of ' + money(data.budget) + ' spent';
   $('canvas').setAttribute('aria-label', '3D city of spending. The same amounts are on the buttons below.');
 
   const press = (b, c) => { b.setAttribute('aria-pressed', c === selected); b.onclick = () => selectCat(c === selected ? null : c); };
@@ -217,7 +217,7 @@ function buildCity() {
       plot.add(roof);
       const own = Object.prototype.hasOwnProperty.call(roofs, kind(cat));
       (own ? roofs[kind(cat)] : plainRoofs[[...c].reduce((n, ch) => n + ch.codePointAt(0), 0) % plainRoofs.length])(roof);
-      // Stands on the plot while a recurring expense in this category is unpaid.
+      // Stands on the plot while a payment in this category is unpaid.
       const crane = new T.Group();
       plot.add(crane);
       put(crane, box(0.12, 4, 0.12), yellow, -1, 2, -0.95);

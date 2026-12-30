@@ -1,4 +1,4 @@
-// Recurring expenses (called bills in the code and the saved data): due dates, payments and editing.
+// Upcoming payments (called bills in the code and the saved data): due dates, payments and editing.
 $('billPay').innerHTML = $('pay').innerHTML;
 $('billDate').value = today;
 
@@ -40,8 +40,8 @@ $('paidForm').onsubmit = e => {
 let editingBill = null;
 function showBillForm() {
   drawDates();
-  $('billTitle').textContent = editingBill ? 'Edit recurring expense' : 'Add a recurring expense';
-  $('billSave').textContent = editingBill ? 'Save changes' : 'Add recurring expense';
+  $('billTitle').textContent = editingBill ? 'Edit regular payment' : 'Add a regular payment';
+  $('billSave').textContent = editingBill ? 'Save changes' : 'Add payment';
   $('billCancel').hidden = !editingBill;
 }
 function editBill(b) {
@@ -84,7 +84,7 @@ function renderBills() {
   $('billsBadge').hidden = !late;
   $('billsBadge').textContent = late;
   $('billsBadge').setAttribute('aria-label', late + ' due');
-  $('billsDue').textContent = !data.bills.length ? 'Rent, subscriptions, gym fees: add what repeats and see when it is due.'
+  $('billsDue').textContent = !data.bills.length ? 'Add rent, subscriptions or gym fees once, and see when each is due.'
     : due ? money(due) + ' still to pay this month' : 'All paid for this month';
   const sorted = [...data.bills].sort((a, b) => dueDate(a).localeCompare(dueDate(b)));
   $('bills').replaceChildren(...sorted.map(b => {
@@ -98,7 +98,7 @@ function renderBills() {
     pay.onclick = () => payBill(b);
     edit.onclick = () => editBill(b);
     del.onclick = () => {
-      if (!confirm('Delete this recurring expense? Expenses already logged will stay.')) return;
+      if (!confirm('Delete this regular payment? Expenses already logged will stay.')) return;
       data.bills = data.bills.filter(i => i.id !== b.id);
       if (editingBill === b) resetBillForm();
       save();

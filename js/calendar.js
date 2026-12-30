@@ -28,6 +28,7 @@ function drawYear() {
 }
 function pickMonth(month) {
   $('month').value = month;
+  fullList = false;
   $('monthBox').close();
   render();
 }
@@ -82,7 +83,7 @@ DATE_FIELDS.forEach(id => {
     dateField = id;
     shownMonth = ($(id).value || iso(new Date())).slice(0, -3);
     const now = iso(new Date());
-    // Recurring expenses look ahead; everything else has usually just happened.
+    // Upcoming payments look ahead; everything else has usually just happened.
     const quick = id === 'billDate' ? [['Today', now], ['Tomorrow', shiftDay(now, 1)], ['1st of next month', shiftMonth(now, 1) + '-01']]
       : [['Today', now], ['Yesterday', shiftDay(now, -1)], ['2 days ago', shiftDay(now, -2)]];
     $('dayQuick').replaceChildren(...quick.map(([name, day]) => {
