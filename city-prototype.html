@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Costopolis prototype</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#1a2244;--panel:#252f58;--text:#fff;--soft:#b9c3e6;--gold:#ffc954;--ink:#1a2244}
+.day{--bg:#cfe6f2;--panel:#fff;--text:#17233f;--soft:#4a5a7d;--gold:#ffc23d}
+html{background:var(--bg)}
+body{margin:0 auto;max-width:460px;height:100vh;height:100dvh;min-height:600px;display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);font:16px/1.4 system-ui}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{padding:16px 20px 0}
+.top{display:flex;align-items:center;gap:9px;font-weight:650}
+.top svg{border-radius:8px}
+#mode{margin-left:auto;background:var(--panel);border-radius:20px;padding:7px 14px;font-size:14px}
+#left{font-size:40px;font-weight:700;line-height:1.1;margin-top:14px;font-variant-numeric:tabular-nums}
+#sub{color:var(--soft);font-size:14px;margin-top:3px}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+#tag{position:absolute;left:0;top:0;background:var(--text);color:var(--bg);border-radius:9px;padding:5px 10px;font-size:13px;
+  font-weight:600;white-space:nowrap;pointer-events:none}
+[hidden]{display:none!important}
+#info{padding:0 20px;min-height:44px;font-size:14px;color:var(--soft)}
+#info strong{color:var(--text);font-size:16px}
+#cats{display:flex;gap:8px;overflow-x:auto;padding:8px 20px 12px;scrollbar-width:none}
+#cats button{flex:none;background:var(--panel);border-radius:12px;padding:9px 12px;text-align:left;font-size:13px;border:2px solid transparent}
+#cats button[aria-pressed=true]{border-color:var(--gold)}
+#cats b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.main{display:block;width:calc(100% - 40px);margin:0 20px 18px;padding:14px;border-radius:14px;background:var(--gold);color:#1a2244;font-weight:650}
+dialog{border:0;margin:auto auto 0;width:100%;max-width:460px;border-radius:22px 22px 0 0;background:var(--panel);color:var(--text);padding:20px}
+dialog::backdrop{background:#0008}
+#typed{font-size:42px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+#error{min-height:20px;text-align:center;font-size:14px;color:var(--soft)}
+#pick{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0 12px}
+#pick button{border-radius:10px;padding:9px 4px;font-size:14px;background:var(--bg);border:2px solid transparent}
+#pick button[aria-pressed=true]{border-color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+#pad button{font-size:23px;padding:8px}
+dialog .main{width:100%;margin:0}
+.cancel{width:100%;padding:12px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg width="30" height="30" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#ffc954"/><path d="M38 160V92h34v68zM128 160V74h34v86z" fill="#e8694a"/><path d="M78 160V44h44v116z" fill="#1a2244"/><path d="M90 62h20M90 84h20M90 106h20" stroke="#ffc954" stroke-width="9"/></svg>
+    Costopolis <button id="mode">Day</button>
+  </div>
+  <div id="left"></div>
+  <div id="sub"></div>
+</header>
+<div id="stage"><canvas id="c" role="img"></canvas><div id="tag" hidden></div></div>
+<div id="info" aria-live="polite"></div>
+<div id="cats"></div>
+<button class="main" id="add">Add expense</button>
+
+<dialog id="sheet" aria-label="Add expense">
+  <div id="typed" aria-live="polite">₹0</div>
+  <div id="error" aria-live="polite">Pick a category</div>
+  <div id="pick"></div>
+  <div id="pad"></div>
+  <button class="main" id="save">Save and build</button>
+  <button class="cancel" id="cancel">Cancel</button>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Prototype with sample numbers. Nothing here is saved, and the real tracker is not touched.
+const $ = id => document.getElementById(id);
+const BUDGET = 30000;
+const cats = [
+  {name: 'Food', color: '#ff7d5c', spent: 3100, n: 14}, {name: 'Groceries', color: '#5fcf95', spent: 4800, n: 6},
+  {name: 'Travel', color: '#58b4f0', spent: 1800, n: 9}, {name: 'Bills', color: '#ffc954', spent: 2700, n: 3, due: 1500},
+  {name: 'Rent', color: '#a58bf5', spent: 8000, n: 1}, {name: 'Shopping', color: '#f585b5', spent: 2200, n: 2},
+  {name: 'Health', color: '#65d6d3', spent: 600, n: 1}, {name: 'Fun', color: '#f0a050', spent: 1200, n: 3},
+  {name: 'Other', color: '#a9b4cf', spent: 0, n: 0}];
+const money = n => '₹' + n.toLocaleString('en-IN');
+let selected = null, night = true;
+
+function drawText() {
+  const total = cats.reduce((s, c) => s + c.spent, 0), left = BUDGET - total;
+  const due = cats.reduce((s, c) => s + (c.due || 0), 0);
+  $('left').textContent = left >= 0 ? money(left) + ' left' : money(-left) + ' over';
+  $('sub').textContent = (left >= due ? money(left - due) + ' after bills' : money(due - left) + ' short after bills') + ' · ' + money(total) + ' of ' + money(BUDGET) + ' spent';
+  $('cats').replaceChildren(...cats.map(c => {
+    const b = document.createElement('button'), dot = document.createElement('span'), amt = document.createElement('b');
+    dot.className = 'dot'; dot.style.background = c.color;
+    amt.textContent = money(c.spent);
+    b.append(dot, c.name, amt);
+    b.setAttribute('aria-pressed', c === selected);
+    b.onclick = () => select(c === selected ? null : c);
+    return b;
+  }));
+  const strong = document.createElement('strong');
+  if (selected) {
+    strong.textContent = selected.name + ' · ' + money(selected.spent);
+    const share = total ? Math.round(selected.spent / total * 100) : 0;
+    $('info').replaceChildren(strong, document.createElement('br'), selected.n
+      ? share + '% of spending · ' + selected.n + (selected.n === 1 ? ' expense' : ' expenses')
+        + (selected.due ? ' · crane: ' + money(selected.due) + ' bill unpaid' : '')
+      : 'Empty plot. Nothing spent here yet.');
+  } else $('info').textContent = 'Taller means more spent. Drag to turn, tap a building.';
+  $('c').setAttribute('aria-label', '3D city of spending: ' + cats.map(c => c.name + ' ' + money(c.spent)).join(', '));
+}
+function select(c) {
+  selected = c;
+  drawText();
+  const chip = $('cats').children[cats.indexOf(c)];
+  if (chip) $('cats').scrollTo({left: chip.offsetLeft - 150});
+  city.wake();
+}
+
+let city = {wake() {}, light() {}};
+if (window.THREE) try { city = buildCity(); } catch (e) { console.error(e); }
+if (!city.ok) { $('stage').textContent = '3D could not load. Your numbers still work below.'; $('stage').style.padding = '60px 20px'; }
+
+function buildCity() {
+  const T = THREE, canvas = $('c'), stage = $('stage');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(), world = new T.Group();
+  scene.add(world);
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  cam.position.set(20, 19, 20);
+  cam.lookAt(0, 2.6, 0);
+  const sky = new T.HemisphereLight(0xffffff, 0x8090b0, 1), sun = new T.DirectionalLight(0xffffff, 1);
+  sun.position.set(9, 16, 3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40});
+  sun.shadow.normalBias = 0.04;
+  scene.add(sky, sun);
+
+  const mat = (color, extra) => new T.MeshLambertMaterial({color, ...extra});
+  const put = (parent, geo, m, x, y, z) => {
+    const o = new T.Mesh(geo, m);
+    o.position.set(x, y, z);
+    o.castShadow = o.receiveShadow = true;
+    parent.add(o);
+    return o;
+  };
+  const box = (...a) => new T.BoxGeometry(...a);
+  const white = mat('#f7f4ea'), grey = mat('#8b95b3'), red = mat('#ee5b4b'), trunk = mat('#8a6246');
+  const lamp = mat('#fff0b8', {emissive: '#ffd978', emissiveIntensity: 1});
+
+  // Ground, roads and pavements
+  put(world, box(10.4, 0.5, 10.4), mat('#46507a'), 0, -0.29, 0);
+  put(world, box(10.4, 0.5, 10.4), mat('#323b62'), 0, -0.8, 0).scale.set(0.97, 1, 0.97);
+  const dash = mat('#c9d0e6');
+  for (const r of [-1.6, 1.6]) for (let k = -4.6; k <= 4.7; k += 0.92) {
+    put(world, box(0.4, 0.02, 0.05), dash, k, -0.03, r);
+    put(world, box(0.05, 0.02, 0.4), dash, r, -0.03, k);
+  }
+  const tree = (g, x, z, s) => {
+    put(g, new T.CylinderGeometry(0.04, 0.05, 0.25, 6), trunk, x, 0.2, z);
+    put(g, new T.IcosahedronGeometry(0.21 * s, 0), mat(s > 1 ? '#4fae74' : '#6cc285'), x, 0.45, z);
+  };
+
+  // Window pattern: one tile is a floor with three windows
+  const tile = () => {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, 96, 64);
+    x.fillStyle = '#fff';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++)
+      if ((i * 2 + j) % 5 !== 3) x.fillRect(10 + i * 32, 8 + j * 32, 13, 17);
+    const t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    return t;
+  };
+
+  const roofs = {
+    Food(g) { put(g, new T.CylinderGeometry(0.03, 0.03, 0.5, 6), white, 0, 0.25, 0); put(g, new T.ConeGeometry(0.5, 0.25, 8), red, 0, 0.55, 0); },
+    Groceries(g) { [[-0.25, 0], [0.22, 0.2], [0.15, -0.28]].forEach(([x, z], i) => put(g, box(0.36, 0.24, 0.3), i ? trunk : mat('#d9a066'), x, 0.12, z)); },
+    Travel(g) { const p = new T.Group(); put(p, box(0.95, 0.14, 0.15), white, 0, 0, 0); put(p, box(0.22, 0.05, 1.05), white, 0, 0, 0); put(p, box(0.13, 0.3, 0.05), red, -0.42, 0.13, 0);
+      p.position.y = 0.55; p.rotation.set(0, 0.6, 0.18); g.add(p); put(g, new T.CylinderGeometry(0.03, 0.03, 0.5, 6), grey, 0, 0.25, 0); },
+    Bills(g) { put(g, new T.CylinderGeometry(0.03, 0.06, 0.8, 6), grey, 0.4, 0.4, -0.4); put(g, new T.SphereGeometry(0.08, 8, 8), red, 0.4, 0.84, -0.4); },
+    Rent(g) { const r = put(g, new T.ConeGeometry(1.12, 0.7, 4), mat('#6c50c9'), 0, 0.35, 0); r.rotation.y = Math.PI / 4; put(g, box(0.2, 0.5, 0.2), white, 0.42, 0.45, 0.1); },
+    Shopping(g) { put(g, box(0.6, 0.55, 0.32), white, 0, 0.28, 0); put(g, new T.TorusGeometry(0.15, 0.03, 6, 14, Math.PI), red, 0, 0.55, 0.05); },
+    Health(g) { put(g, box(0.18, 0.62, 0.16), red, 0, 0.36, 0); put(g, box(0.58, 0.18, 0.16), red, 0, 0.38, 0); },
+    Fun(g) { const w = new T.Group(); w.position.y = 0.72; g.add(w); put(w, new T.TorusGeometry(0.55, 0.045, 6, 24), white, 0, 0, 0);
+      for (let i = 0; i < 4; i++) put(w, box(1.1, 0.03, 0.03), white, 0, 0, 0).rotation.z = i * Math.PI / 4;
+      for (let i = 0; i < 8; i++) put(w, box(0.15, 0.15, 0.15), i % 2 ? red : lamp, Math.cos(i * Math.PI / 4) * 0.55, Math.sin(i * Math.PI / 4) * 0.55, 0); w.rotation.y = Math.PI / 4; },
+    Other(g) { const d = put(g, new T.SphereGeometry(0.5, 14, 8, 0, 7, 0, Math.PI / 2), white, 0, 0, 0); d.scale.y = 0.8; }
+  };
+
+  const grid = [[0, 1, 2], [3, 4, 5], [6, 7, 8]], hits = [], blocks = [];
+  // Rent sits at the back so the tallest tower does not hide the rest.
+  const order = [4, 1, 5, 0, 7, 3, 6, 2, 8];
+  grid.flat().forEach((slot, i) => {
+    const c = cats[order[i]], plot = new T.Group();
+    plot.position.set((slot % 3 - 1) * 3.2, 0, (Math.floor(slot / 3) - 1) * 3.2);
+    world.add(plot);
+    const pad = put(plot, box(2.5, 0.12, 2.5), mat('#7f9f86'), 0, 0.02, 0);
+    tree(plot, -0.98, 0.98, 1.1); tree(plot, 0.98, 0.98, 0.85); tree(plot, 0.98, -0.98, 1.1);
+    const tex = tile();
+    const wall = mat(c.color, {emissive: '#ffe08a', emissiveMap: tex, emissiveIntensity: 0.9}), top = mat(c.color);
+    const body = put(plot, box(1.5, 1, 1.5), [wall, wall, top, top, wall, wall], 0, 0.5, 0);
+    const roof = new T.Group();
+    plot.add(roof);
+    roofs[c.name](roof);
+    let crane = null;
+    if (c.due) {
+      crane = new T.Group();
+      plot.add(crane);
+      const y = mat('#ffd34d');
+      put(crane, box(0.12, 4, 0.12), y, -1, 2, -0.95);
+      put(crane, box(2.1, 0.1, 0.12), y, -0.35, 3.95, -0.95);
+      put(crane, box(0.3, 0.25, 0.3), grey, -1.35, 3.9, -0.95);
+      put(crane, box(0.02, 0.8, 0.02), grey, 0.45, 3.5, -0.95);
+      put(crane, box(0.32, 0.22, 0.32), red, 0.45, 3.05, -0.95);
+    }
+    body.userData.c = pad.userData.c = c;
+    hits.push(body, pad);
+    blocks.push({c, plot, body, roof, tex, wall, top, pad, h: 0});
+  });
+
+  // Same scale for every building, so heights can be compared fairly.
+  // Everything shrinks together if one category outgrows the screen.
+  const target = c => c.spent / Math.max(8000, ...cats.map(x => x.spent)) * 8;
+  let turn = 0, turnTo = 0, queued = false;
+  function frame() {
+    queued = false;
+    let moving = false;
+    turn += (turnTo - turn) * (still ? 1 : 0.2);
+    if (Math.abs(turnTo - turn) > 0.001) moving = true;
+    world.rotation.y = turn;
+    for (const b of blocks) {
+      const goal = target(b.c);
+      b.h += (goal - b.h) * (still ? 1 : 0.09);
+      if (Math.abs(goal - b.h) > 0.004) moving = true; else b.h = goal;
+      const on = b.h > 0.01;
+      b.body.visible = b.roof.visible = on;
+      b.body.scale.y = Math.max(b.h, 0.01);
+      b.body.position.y = 0.08 + b.h / 2;
+      b.roof.position.y = 0.08 + b.h;
+      b.tex.repeat.set(1, Math.max(b.h / 1.0, 0.3));
+      b.pad.material.color.set(b.c === selected ? '#ffc954' : night ? '#5d7f74' : '#94c793');
+    }
+    renderer.render(scene, cam);
+    placeTag();
+    if (moving) wake();
+  }
+  function wake() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  function placeTag() {
+    const b = blocks.find(x => x.c === selected);
+    $('tag').hidden = !b;
+    if (!b) return;
+    $('tag').textContent = b.c.name + ' ' + money(b.c.spent);
+    const p = b.plot.localToWorld(new T.Vector3(0, b.h + 1.35, 0)).project(cam);
+    const w = stage.clientWidth, half = $('tag').offsetWidth / 2 + 6;
+    const x = Math.min(w - half, Math.max(half, (p.x + 1) / 2 * w)), y = Math.max(30, (1 - p.y) / 2 * stage.clientHeight);
+    $('tag').style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+  }
+  function size() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    // Fits both the city's width and its height at any turn.
+    const half = Math.max(7.6, 6.7 * w / h);
+    cam.left = -half; cam.right = half; cam.top = half * h / w; cam.bottom = -half * h / w;
+    cam.updateProjectionMatrix();
+    wake();
+  }
+  new ResizeObserver(size).observe(stage);
+
+  let down = null;
+  canvas.onpointerdown = e => { down = {x: e.clientX, y: e.clientY, turn: turnTo, moved: false}; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = e => {
+    if (!down) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) down.moved = true;
+    if (down.moved) { turnTo = down.turn + (e.clientX - down.x) * 0.009; wake(); }
+  };
+  canvas.onpointercancel = () => { down = null; };
+  canvas.onpointerup = e => {
+    const tap = down && !down.moved;
+    down = null;
+    if (!tap) return;
+    const r = canvas.getBoundingClientRect(), ray = new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
+    const hit = ray.intersectObjects(hits.filter(o => o.visible))[0];
+    select(hit && hit.object.userData.c !== selected ? hit.object.userData.c : null);
+  };
+  function light() {
+    sky.intensity = night ? 0.62 : 0.7;
+    sky.color.set(night ? '#aebcff' : '#ffffff');
+    sun.intensity = night ? 0.5 : 0.55;
+    sun.color.set(night ? '#c3ccff' : '#fff3d6');
+    blocks.forEach(b => { b.wall.emissive.set(night ? '#ffe08a' : '#ffffff'); b.wall.emissiveIntensity = night ? 0.9 : 0.35; });
+    lamp.emissiveIntensity = night ? 1 : 0.2;
+    wake();
+  }
+  light();
+  return {ok: true, wake, light};
+}
+
+$('mode').onclick = () => {
+  night = !night;
+  document.documentElement.classList.toggle('day', !night);
+  $('mode').textContent = night ? 'Day' : 'Night';
+  city.light();
+};
+
+let typed = '', chosen = null;
+function drawSheet(message) {
+  $('typed').textContent = '₹' + (typed ? Number(typed).toLocaleString('en-IN') : '0');
+  $('error').textContent = message || (chosen ? 'Goes to ' + chosen.name : 'Pick a category');
+  [...$('pick').children].forEach((b, i) => b.setAttribute('aria-pressed', cats[i] === chosen));
+}
+function press(k) {
+  if (k === '⌫') typed = typed.slice(0, -1);
+  else if ((typed + k).length <= 7) typed = String(Number(typed + k) || '');
+  drawSheet();
+}
+cats.forEach(c => {
+  const b = document.createElement('button'), dot = document.createElement('span');
+  dot.className = 'dot'; dot.style.background = c.color;
+  b.append(dot, c.name);
+  b.onclick = () => { chosen = c; drawSheet(); };
+  $('pick').append(b);
+});
+['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].forEach(k => {
+  const b = document.createElement('button');
+  b.textContent = k;
+  if (k === '⌫') b.setAttribute('aria-label', 'Delete last digit');
+  b.onclick = () => press(k);
+  $('pad').append(b);
+});
+$('sheet').onkeydown = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('⌫'); };
+$('add').onclick = () => { typed = ''; chosen = selected; drawSheet(); $('sheet').showModal(); };
+$('cancel').onclick = () => $('sheet').close();
+$('save').onclick = () => {
+  if (!typed) return drawSheet('Enter an amount first');
+  if (!chosen) return drawSheet('Pick a category first');
+  chosen.spent += Number(typed);
+  chosen.n++;
+  $('sheet').close();
+  select(chosen);
+};
+drawText();
+</script>
+</body>
+</html>
