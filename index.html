@@ -27,7 +27,11 @@ button{background:#17694a;color:#fff;border:0}
 .cancel{background:none;color:#59675f;margin-top:8px}
 .acts{display:flex;flex-shrink:0}
 .bill .acts{margin-top:8px}
-[hidden]{display:none}
+[hidden]{display:none!important}
+.notice{background:#fff4d9;border:1px solid #e6c878}
+.notice p,#backup p{margin:0 0 10px}
+.muted{font-size:14px;color:#59675f}
+.second{background:#fff;color:#17694a;border:1px solid #17694a;margin-top:8px}
 dialog{border:0;border-radius:14px;padding:16px;width:min(340px,calc(100% - 32px));color:inherit}
 dialog::backdrop{background:#0007}
 .item small.late{color:#b3261e;font-weight:600}
@@ -36,6 +40,15 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
 </head>
 <body>
 <h1>My Expenses</h1>
+<div class="card notice" id="damaged" hidden>
+  <p><strong>Some saved data could not be read.</strong> Anything readable is shown below. If you have a backup, you can restore it.</p>
+  <button id="damagedSave">Download the unreadable data</button>
+  <button class="cancel" id="damagedClear">Dismiss</button>
+</div>
+<div class="card notice" id="nudge" hidden>
+  <p id="nudgeText"></p>
+  <button id="nudgeGo">Back up now</button>
+</div>
 <div class="card">
   <label>Month<input type="month" id="month"></label>
   <div class="total" id="total"></div>
@@ -82,6 +95,16 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
 </div>
 <div class="card"><h2>By category</h2><div id="cats"></div></div>
 <div class="card"><h2>Expenses</h2><div id="list"></div></div>
+<div class="card" id="backup">
+  <h2>Backup</h2>
+  <p>Your expenses are saved only in this browser. Keep a backup somewhere else, such as Google Drive, in case you lose this device or clear your browser.</p>
+  <p class="muted" id="backupInfo"></p>
+  <button id="backupSend" hidden>Send backup to Drive, WhatsApp…</button>
+  <button id="backupSave">Download backup</button>
+  <button class="second" id="restorePick">Restore a backup</button>
+  <button class="cancel" id="restoreUndo" hidden>Undo last restore</button>
+  <input type="file" id="restoreFile" aria-label="Backup file" hidden>
+</div>
 <button id="export">Export all as CSV</button>
 <dialog id="paidBox" aria-labelledby="paidTitle">
   <form id="paidForm">
@@ -92,12 +115,54 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
     <button type="button" class="cancel" id="paidCancel">Cancel</button>
   </form>
 </dialog>
+<dialog id="restoreBox" aria-labelledby="restoreTitle">
+  <h2 id="restoreTitle">Restore this backup?</h2>
+  <p id="restoreNew"></p>
+  <p id="restoreOld"></p>
+  <p class="muted">The backup will replace what is here now. You can undo this afterwards.</p>
+  <button id="restoreGo">Restore backup</button>
+  <button class="cancel" id="restoreCancel">Cancel</button>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'my-expenses';
-let data = {budget: 0, items: []};
-try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
-data.bills = data.bills || [];
+const BACKUP_KEY = KEY + '-last-backup';       // time of the last backup
+const DAMAGED_KEY = KEY + '-damaged';         // saved data that could not be read
+const UNDO_KEY = KEY + '-before-restore';     // data replaced by the last restore
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+  remove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+// Checks saved or restored data. Returns the usable part and how many entries were
+// unusable, or null if it is not tracker data at all.
+function check(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.items)) return null;
+  if (d.bills !== undefined && !Array.isArray(d.bills)) return null;
+  const text = v => typeof v === 'string';
+  const amount = v => typeof v === 'number' && v > 0 && v < 1e13;
+  const count = v => Number.isInteger(v) && v >= 0 && v < 1e5;
+  const date = v => text(v) && /^\d{4,6}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+  const base = x => x && Number.isFinite(x.id) && amount(x.amount) && text(x.cat) && text(x.pay);
+  const items = d.items.filter(x => base(x) && date(x.date) && (x.note === undefined || text(x.note)));
+  const all = d.bills || [];
+  const bills = all.filter(b => base(b) && text(b.name) && date(b.start) && count(b.paid)
+    && (b.base === undefined || count(b.base)) && ['week', 'month', 'quarter', 'year'].includes(b.every));
+  const budgetOk = d.budget === undefined || Number.isFinite(d.budget) && d.budget >= 0;
+  return {data: {budget: budgetOk && d.budget || 0, items, bills},
+    bad: d.items.length - items.length + all.length - bills.length + (budgetOk ? 0 : 1)};
+}
+function parse(raw) { try { return check(JSON.parse(raw)); } catch (e) { return null; } }
+
+let data = {budget: 0, items: [], bills: []};
+let lastRaw = store.get(KEY); // the saved text that data came from
+if (lastRaw) {
+  const found = parse(lastRaw);
+  if (found) data = found.data;
+  // Keep the original before the next save replaces it.
+  if (!found || found.bad) store.set(DAMAGED_KEY, lastRaw);
+}
 
 const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'),
   String(d.getDate()).padStart(2, '0')].join('-');
@@ -119,8 +184,29 @@ function el(tag, text, cls) {
   return e;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); }
-  catch (e) { alert('Could not save. Browser storage is blocked or full.'); }
+  const raw = JSON.stringify(data), ok = store.set(KEY, raw);
+  if (ok) lastRaw = raw;
+  else alert('Could not save. Browser storage is blocked or full.');
+  render();
+  return ok;
+}
+// Picks up changes made in another tab, so saving here does not undo them.
+function sync() {
+  const raw = store.get(KEY);
+  if (raw && raw !== lastRaw) {
+    const found = parse(raw);
+    if (!found || found.bad) return;
+    data = found.data;
+    lastRaw = raw;
+    if (document.activeElement !== $('budget')) $('budget').value = data.budget || '';
+    if (editing) {
+      editing = data.items.find(x => x.id === editing.id);
+      if (!editing) { editing = true; stopEditing(); }
+    }
+    const same = b => b && data.bills.find(x => x.id === b.id && x.paid === b.paid);
+    if (editingBill && !(editingBill = same(editingBill))) resetBillForm();
+    if (paying && !(paying = same(paying))) $('paidBox').close();
+  }
   render();
 }
 // Due date after n payments. Always counted from the start date, so a bill
@@ -141,6 +227,7 @@ function payBill(bill) {
   $('paidDate').value = $('paidDate').max = iso(new Date());
   $('paidBox').showModal();
 }
+$('paidBox').onclose = () => { paying = null; };
 $('paidCancel').onclick = () => $('paidBox').close();
 $('paidForm').onsubmit = e => {
   e.preventDefault();
@@ -220,7 +307,9 @@ function refreshDay() {
   render();
 }
 setInterval(refreshDay, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); refreshDay(); } });
+window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
+window.addEventListener('storage', sync);
 
 function renderBills() {
   const now = iso(new Date()), thisMonth = now.slice(0, 7);
@@ -252,8 +341,24 @@ function renderBills() {
     return row;
   }));
 }
+function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+function renderBackup() {
+  const last = Number(store.get(BACKUP_KEY)) || 0;
+  const days = Math.max(0, Math.round((new Date(iso(new Date())) - new Date(iso(new Date(last)))) / 864e5));
+  const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago';
+  // Ids are creation times, so this counts expenses added since the last backup.
+  const added = data.items.filter(x => x.id > last).length;
+  $('backupInfo').textContent = !last ? 'No backup yet.'
+    : 'Last backup: ' + when + (added ? ' · ' + plural(added, 'new expense') + ' since' : '');
+  $('nudge').hidden = !(last ? days >= 14 && added : added >= 5);
+  $('nudgeText').textContent = last ? 'Your last backup was ' + when + '. ' + plural(added, 'expense') + ' added since then.'
+    : 'You have ' + plural(added, 'expense') + ' and no backup yet.';
+  $('damaged').hidden = !store.get(DAMAGED_KEY);
+  $('restoreUndo').hidden = !store.get(UNDO_KEY);
+}
 function render() {
   renderBills();
+  renderBackup();
   const items = data.items.filter(x => x.date.startsWith($('month').value))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const total = items.reduce((s, x) => s + x.amount, 0);
@@ -341,10 +446,96 @@ $('export').onclick = () => {
   const rows = [['Date', 'Amount', 'Category', 'Paid by', 'Note'],
     ...data.items.map(x => [x.date, x.amount, x.cat, x.pay, x.note])];
   const csv = '\ufeff' + rows.map(r => r.map(q).join(',')).join('\n');
+  download(new File([csv], 'expenses.csv', {type: 'text/csv'}));
+};
+
+function download(file) {
   const a = el('a');
-  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
-  a.download = 'expenses.csv';
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// A .txt file, because phones often refuse to share .json files.
+function backupFile() {
+  const text = JSON.stringify({app: KEY, version: 1, savedAt: Date.now(), data});
+  return new File([text], 'expenses-backup-' + iso(new Date()) + '.txt', {type: 'text/plain'});
+}
+function backedUp(time) { store.set(BACKUP_KEY, time); renderBackup(); }
+$('backupSave').onclick = () => {
+  const time = Date.now();
+  download(backupFile());
+  backedUp(time);
+};
+$('backupSend').onclick = async () => {
+  const time = Date.now();
+  try { await navigator.share({files: [backupFile()]}); }
+  catch (e) {
+    if (e.name !== 'AbortError') alert('Could not open the share menu. Use Download backup instead.');
+    return;
+  }
+  backedUp(time);
+};
+try { $('backupSend').hidden = !navigator.canShare({files: [backupFile()]}); } catch (e) {}
+if (!$('backupSend').hidden) $('backupSave').className = 'second';
+$('nudgeGo').onclick = () => $('backup').scrollIntoView();
+
+const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'recurring bill');
+let restoring = null;
+$('restorePick').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async () => {
+  const file = $('restoreFile').files[0];
+  if (!file) return;
+  let backup = null;
+  try { if (file.size < 2e7) backup = JSON.parse(await file.text()); } catch (e) {}
+  $('restoreFile').value = ''; // lets the same file be picked again
+  if (!backup || backup.app !== KEY) { alert('This is not a My Expenses backup, or the file is damaged. Nothing was changed.'); return; }
+  if (backup.version !== 1) { alert('This backup was made by a newer version. Reload the page and try again. Nothing was changed.'); return; }
+  const found = check(backup.data);
+  if (!found || found.bad) { alert('This backup file is damaged. Nothing was changed.'); return; }
+  const saved = new Date(backup.savedAt), known = !isNaN(saved);
+  restoring = {data: found.data, time: known ? Math.min(saved.getTime(), Date.now()) : 0};
+  $('restoreNew').textContent = 'In the backup' + (known ? ' from ' + iso(saved) : '') + ': ' + summary(found.data) + '.';
+  $('restoreOld').textContent = 'Here now: ' + summary(data) + '.';
+  $('restoreBox').showModal();
+};
+$('restoreCancel').onclick = () => $('restoreBox').close();
+function replaceData(next) {
+  const old = data;
+  stopEditing();
+  resetBillForm();
+  data = next;
+  if (!save()) { data = old; render(); return false; }
+  $('budget').value = data.budget || '';
+  return true;
+}
+$('restoreGo').onclick = () => {
+  $('restoreBox').close();
+  const undo = JSON.stringify({data, time: Number(store.get(BACKUP_KEY)) || 0});
+  if (!store.set(UNDO_KEY, undo)) {
+    alert('Browser storage is blocked or full, so nothing was changed.');
+    return;
+  }
+  if (!replaceData(restoring.data)) { store.remove(UNDO_KEY); render(); return; }
+  backedUp(restoring.time);
+  alert('Backup restored: ' + summary(data) + '.');
+};
+$('restoreUndo').onclick = () => {
+  let old = null;
+  try { old = JSON.parse(store.get(UNDO_KEY)); } catch (e) {}
+  const found = old && check(old.data);
+  if (!found) { alert('The earlier data could not be read. Nothing was changed.'); return; }
+  if (!confirm('Go back to the data from before the restore (' + summary(found.data) + ')? Changes made since then will be lost.')) return;
+  if (!replaceData(found.data)) return;
+  store.remove(UNDO_KEY);
+  backedUp(old.time);
+};
+$('damagedSave').onclick = () =>
+  download(new File([store.get(DAMAGED_KEY)], 'expenses-unreadable.txt', {type: 'text/plain'}));
+$('damagedClear').onclick = () => {
+  if (!confirm('Delete the unreadable data for good? Download it first if you might need it.')) return;
+  store.remove(DAMAGED_KEY);
+  save();
 };
 render();
 </script>
