@@ -23,7 +23,13 @@ button{background:#17694a;color:#fff;border:0}
 .item small{display:block;color:#59675f}
 .del{width:auto;background:none;color:#b3261e}
 .pay{width:auto;white-space:nowrap}
+.edit{width:auto;background:none;color:#17694a}
+.cancel{background:none;color:#59675f;margin-top:8px}
 .acts{display:flex;flex-shrink:0}
+.bill .acts{margin-top:8px}
+[hidden]{display:none}
+dialog{border:0;border-radius:14px;padding:16px;width:min(340px,calc(100% - 32px));color:inherit}
+dialog::backdrop{background:#0007}
 .item small.late{color:#b3261e;font-weight:600}
 summary{cursor:pointer;color:#17694a;padding:10px 0}
 </style>
@@ -38,6 +44,7 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
   <label>Monthly budget (₹)<input type="number" id="budget" min="0" inputmode="decimal"></label>
 </div>
 <form class="card" id="form">
+  <h2 id="formTitle" hidden>Edit expense</h2>
   <label>Amount (₹)<input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" required></label>
   <label>Category<select id="cat">
     <option>Food</option><option>Groceries</option><option>Travel</option>
@@ -49,14 +56,15 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
   </select></label>
   <label>Date<input type="date" id="date" required></label>
   <label>Note<input id="note" maxlength="80"></label>
-  <button>Add expense</button>
+  <button id="formSave">Add expense</button>
+  <button type="button" class="cancel" id="formCancel" hidden>Cancel</button>
 </form>
 <div class="card">
   <h2>Recurring bills</h2>
   <div id="billsDue"></div>
   <div id="bills"></div>
   <details id="billBox">
-    <summary>Add a recurring bill</summary>
+    <summary id="billTitle">Add a recurring bill</summary>
     <form id="billForm">
       <label>Name<input id="billName" maxlength="80" placeholder="Electricity" required></label>
       <label>Amount (₹)<input type="number" id="billAmount" min="0.01" step="0.01" inputmode="decimal" required></label>
@@ -67,13 +75,23 @@ summary{cursor:pointer;color:#17694a;padding:10px 0}
         <option value="quarter">Every 3 months</option><option value="year">Every year</option>
       </select></label>
       <label>Next due date<input type="date" id="billDate" required></label>
-      <button>Add bill</button>
+      <button id="billSave">Add bill</button>
+      <button type="button" class="cancel" id="billCancel" hidden>Cancel</button>
     </form>
   </details>
 </div>
 <div class="card"><h2>By category</h2><div id="cats"></div></div>
 <div class="card"><h2>Expenses</h2><div id="list"></div></div>
 <button id="export">Export all as CSV</button>
+<dialog id="paidBox" aria-labelledby="paidTitle">
+  <form id="paidForm">
+    <h2 id="paidTitle"></h2>
+    <label>Amount paid (₹)<input type="number" id="paidAmount" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <label>Paid on<input type="date" id="paidDate" required></label>
+    <button>Save payment</button>
+    <button type="button" class="cancel" id="paidCancel">Cancel</button>
+  </form>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'my-expenses';
@@ -83,7 +101,7 @@ data.bills = data.bills || [];
 
 const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'),
   String(d.getDate()).padStart(2, '0')].join('-');
-const today = iso(new Date());
+let today = iso(new Date());
 $('date').value = today;
 $('month').value = today.slice(0, 7);
 $('budget').value = data.budget || '';
@@ -105,26 +123,105 @@ function save() {
   catch (e) { alert('Could not save. Browser storage is blocked or full.'); }
   render();
 }
-// Due date after n payments. Always counted from the first due date, so a bill
+// Due date after n payments. Always counted from the start date, so a bill
 // due on the 31st falls on the 28th in February and returns to the 31st in March.
+// base is how many payments had been made when the start date was last set.
 function dueDate(bill, n = bill.paid) {
+  n -= bill.base || 0;
   const [y, m, d] = bill.start.split('-').map(Number);
   if (bill.every === 'week') return iso(new Date(y, m - 1, d + 7 * n));
   const month = m - 1 + n * {month: 1, quarter: 3, year: 12}[bill.every];
   return iso(new Date(y, month, Math.min(d, new Date(y, month + 1, 0).getDate())));
 }
+let paying = null;
 function payBill(bill) {
-  const answer = prompt('Amount paid for ' + bill.name + ' (₹)', bill.amount);
-  if (answer === null) return;
-  const amount = Math.round(Number(answer) * 100) / 100;
-  if (!(amount > 0 && amount < Infinity)) { alert('Enter an amount above 0, using digits only.'); return; }
-  const date = iso(new Date());
-  data.items.push({id: Date.now(), amount, cat: bill.cat, pay: bill.pay, date, note: bill.name,
-    bill: bill.id, billNo: bill.paid});
-  bill.paid++;
-  $('month').value = date.slice(0, 7);
-  save();
+  paying = bill;
+  $('paidTitle').textContent = 'Pay ' + bill.name;
+  $('paidAmount').value = bill.amount;
+  $('paidDate').value = $('paidDate').max = iso(new Date());
+  $('paidBox').showModal();
 }
+$('paidCancel').onclick = () => $('paidBox').close();
+$('paidForm').onsubmit = e => {
+  e.preventDefault();
+  const date = $('paidDate').value;
+  data.items.push({id: Date.now(), amount: Number($('paidAmount').value), cat: paying.cat, pay: paying.pay,
+    date, note: paying.name, bill: paying.id, billNo: paying.paid});
+  paying.paid++;
+  if (editingBill === paying) resetBillForm(); // its due date has moved
+  $('month').value = date.slice(0, 7);
+  $('paidBox').close();
+  save();
+};
+
+// Editing reuses the add forms. A half-typed new expense is kept in draft and put back afterwards.
+const FIELDS = ['amount', 'cat', 'pay', 'date', 'note'];
+let editing = null, draft = null, editingBill = null;
+function fillForm(x) { FIELDS.forEach(f => $(f).value = x[f]); }
+function showForm() {
+  $('formTitle').hidden = $('formCancel').hidden = !editing;
+  $('formSave').textContent = editing ? 'Save changes' : 'Add expense';
+}
+function editExpense(x) {
+  draft = draft || Object.fromEntries(FIELDS.map(f => [f, $(f).value]));
+  editing = x;
+  fillForm(x);
+  showForm();
+  $('form').scrollIntoView();
+  $('amount').focus({preventScroll: true});
+}
+function stopEditing() {
+  if (!editing) return;
+  fillForm(draft);
+  editing = draft = null;
+  showForm();
+}
+$('formCancel').onclick = stopEditing;
+
+function showBillForm() {
+  $('billTitle').textContent = editingBill ? 'Edit bill' : 'Add a recurring bill';
+  $('billSave').textContent = editingBill ? 'Save changes' : 'Add bill';
+  $('billCancel').hidden = !editingBill;
+}
+function editBill(b) {
+  editingBill = b;
+  $('billName').value = b.name;
+  $('billAmount').value = b.amount;
+  $('billCat').value = b.cat;
+  $('billPay').value = b.pay;
+  $('billEvery').value = b.every;
+  $('billDate').value = dueDate(b);
+  showBillForm();
+  $('billBox').open = true;
+  $('billBox').scrollIntoView();
+  $('billName').focus({preventScroll: true});
+}
+function resetBillForm() {
+  editingBill = null;
+  $('billName').value = $('billAmount').value = '';
+  $('billCat').value = 'Bills';
+  $('billPay').selectedIndex = 0;
+  $('billEvery').value = 'month';
+  $('billDate').value = today;
+  $('billBox').open = false;
+  showBillForm();
+}
+$('billCancel').onclick = resetBillForm;
+
+// Keeps dates right when the page stays open past midnight. Dates the user picked are left alone.
+function refreshDay() {
+  const old = today;
+  today = iso(new Date());
+  if (today === old) return;
+  if (draft) { if (draft.date === old) draft.date = today; }
+  else if ($('date').value === old) $('date').value = today;
+  if (!editingBill && $('billDate').value === old) $('billDate').value = today;
+  if ($('month').value === old.slice(0, 7)) $('month').value = today.slice(0, 7);
+  render();
+}
+setInterval(refreshDay, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+
 function renderBills() {
   const now = iso(new Date()), thisMonth = now.slice(0, 7);
   let due = 0;
@@ -135,20 +232,22 @@ function renderBills() {
     : due ? money(due) + ' still to pay this month' : 'All paid for this month';
   const sorted = [...data.bills].sort((a, b) => dueDate(a).localeCompare(dueDate(b)));
   $('bills').replaceChildren(...sorted.map(b => {
-    const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
-    const pay = el('button', 'Mark paid', 'pay'), del = el('button', 'Delete', 'del');
+    const row = el('div', '', 'item bill'), info = el('div'), acts = el('div', '', 'acts');
+    const pay = el('button', 'Mark paid', 'pay'), edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
     const date = dueDate(b);
     const every = {week: 'weekly', month: 'monthly', quarter: 'every 3 months', year: 'yearly'}[b.every];
     info.append(el('strong', b.name), el('small', money(b.amount) + ' · ' + every),
       el('small', date < now ? 'Overdue since ' + date : date === now ? 'Due today' : 'Due ' + date,
         date <= now ? 'late' : ''));
     pay.onclick = () => payBill(b);
+    edit.onclick = () => editBill(b);
     del.onclick = () => {
       if (!confirm('Delete this recurring bill? Expenses already logged will stay.')) return;
       data.bills = data.bills.filter(i => i.id !== b.id);
+      if (editingBill === b) resetBillForm();
       save();
     };
-    acts.append(pay, del);
+    acts.append(pay, edit, del);
     row.append(info, acts);
     return row;
   }));
@@ -177,38 +276,58 @@ function render() {
   }));
 
   $('list').replaceChildren(...items.map(x => {
-    const row = el('div', '', 'row item'), info = el('div'), del = el('button', 'Delete', 'del');
+    const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
+    const edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
     info.append(el('strong', money(x.amount) + ' · ' + x.cat),
       el('small', [x.date, x.pay, x.note].filter(Boolean).join(' · ')));
+    edit.onclick = () => editExpense(x);
     del.onclick = () => {
       if (!confirm('Delete this expense?')) return;
       data.items = data.items.filter(i => i.id !== x.id);
+      if (editing === x) stopEditing();
       // Deleting a bill's latest payment makes that bill due again.
       const bill = data.bills.find(b => b.id === x.bill);
-      if (bill && x.billNo === bill.paid - 1) bill.paid--;
+      if (bill && x.billNo === bill.paid - 1) {
+        bill.paid--;
+        if (editingBill === bill) resetBillForm();
+      }
       save();
     };
-    row.append(info, del);
+    acts.append(edit, del);
+    row.append(info, acts);
     return row;
   }));
   if (!items.length) $('list').textContent = 'Nothing logged this month.';
 }
 $('form').onsubmit = e => {
   e.preventDefault();
-  data.items.push({id: Date.now(), amount: Number($('amount').value), cat: $('cat').value,
-    pay: $('pay').value, date: $('date').value, note: $('note').value.trim()});
-  $('month').value = $('date').value.slice(0, 7);
-  $('amount').value = $('note').value = '';
+  const x = {amount: Number($('amount').value), cat: $('cat').value,
+    pay: $('pay').value, date: $('date').value, note: $('note').value.trim()};
+  $('month').value = x.date.slice(0, 7);
+  if (editing) {
+    Object.assign(editing, x);
+    stopEditing();
+  } else {
+    data.items.push({id: Date.now(), ...x});
+    $('amount').value = $('note').value = '';
+  }
   save();
 };
 $('billForm').onsubmit = e => {
   e.preventDefault();
   const name = $('billName').value.trim();
   if (!name) return;
-  data.bills.push({id: Date.now(), name, amount: Number($('billAmount').value), cat: $('billCat').value,
-    pay: $('billPay').value, every: $('billEvery').value, start: $('billDate').value, paid: 0});
-  $('billName').value = $('billAmount').value = '';
-  $('billBox').open = false;
+  const b = {name, amount: Number($('billAmount').value), cat: $('billCat').value,
+    pay: $('billPay').value, every: $('billEvery').value};
+  const start = $('billDate').value;
+  if (!editingBill) data.bills.push({id: Date.now(), ...b, start, paid: 0});
+  else {
+    // Only a new date or frequency restarts the schedule.
+    if (start !== dueDate(editingBill) || b.every !== editingBill.every)
+      Object.assign(editingBill, {start, base: editingBill.paid});
+    Object.assign(editingBill, b);
+  }
+  resetBillForm();
   save();
 };
 $('budget').onchange = () => { data.budget = Math.max(0, Number($('budget').value) || 0); save(); };
