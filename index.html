@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>Costopolis</title>
 <meta name="description" content="Track your spending and regular payments. Your data stays on your device.">
-<meta name="theme-color" content="#1a2244">
+<meta name="theme-color" content="#101632">
 <meta name="apple-mobile-web-app-title" content="Costopolis">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -42,7 +42,7 @@
     <canvas id="canvas" role="img" hidden></canvas>
     <div id="flat" hidden></div>
     <div id="tag" hidden></div>
-    <p id="building" class="soft">Building your city…</p>
+    <p id="building" class="soft"><span class="towers" aria-hidden="true"><i></i><i></i><i></i></span>Building your city…</p>
     <div id="cityInfo"><div id="infoText" aria-live="polite"></div><button class="pill" id="seeList" hidden>See expenses</button></div>
   </div>
   <div id="chips"></div>
@@ -92,7 +92,7 @@
 <section id="viewMore" aria-label="More" hidden>
   <div class="card">
     <h2>Budget</h2>
-    <label>Monthly budget (₹)<input id="budget" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="Not set"></label>
+    <form id="budgetForm"><label>Monthly budget (₹)<input id="budget" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="20" placeholder="Not set"></label></form>
   </div>
   <div class="card">
     <h2>Categories</h2>
@@ -166,7 +166,7 @@
     <h2 id="paidTitle"></h2>
     <label>Amount paid (₹)<input id="paidAmount" inputmode="decimal" autocomplete="off" maxlength="20" required></label>
     <div class="field"><span id="paidDateLabel">Paid on</span><button type="button" class="date" id="paidDateButton" aria-labelledby="paidDateLabel paidDateButton"></button><input type="hidden" id="paidDate"></div>
-    <button class="main">Save payment</button>
+    <button class="main" autofocus>Save payment</button>
     <button type="button" class="quiet" id="paidCancel">Cancel</button>
   </form>
 </dialog>
@@ -191,7 +191,9 @@
   <button class="main" id="restoreGo">Restore backup</button>
   <button class="quiet" id="restoreCancel">Cancel</button>
 </dialog>
+<div id="toast" role="status"></div>
 <script src="js/data.js?v=2"></script>
+<script src="js/feedback.js?v=2"></script>
 <script src="js/expenses.js?v=2"></script>
 <script src="js/bills.js?v=2"></script>
 <script src="js/categories.js?v=2"></script>

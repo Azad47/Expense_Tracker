@@ -33,8 +33,9 @@ $('paidForm').onsubmit = e => {
   paying.paid++;
   if (editingBill === paying) resetBillForm(); // its due date has moved
   $('month').value = date.slice(0, 7);
+  const done = paying;
   $('paidBox').close();
-  save();
+  if (save()) toast(done.name + ' paid. Next due ' + niceDate(dueDate(done)));
 };
 
 let editingBill = null;
@@ -98,10 +99,10 @@ function renderBills() {
     pay.onclick = () => payBill(b);
     edit.onclick = () => editBill(b);
     del.onclick = () => {
-      if (!confirm('Delete this regular payment? Expenses already logged will stay.')) return;
-      data.bills = data.bills.filter(i => i.id !== b.id);
-      if (editingBill === b) resetBillForm();
-      save();
+      withUndo('Deleted ' + b.name + '. Past expenses stay.', () => {
+        data.bills = data.bills.filter(i => i.id !== b.id);
+        if (editingBill === b) resetBillForm();
+      });
     };
     acts.append(pay, edit, del);
     row.append(info, acts);
@@ -124,5 +125,5 @@ $('billForm').onsubmit = e => {
     Object.assign(editingBill, b);
   }
   resetBillForm();
-  save();
+  if (save()) toast(name + ' saved');
 };

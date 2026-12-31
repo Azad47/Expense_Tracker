@@ -6,6 +6,7 @@ function render() {
   renderBackup();
   renderExpenses();
   renderCity();
+  drawTheme(); // the sky changes when the month goes over budget
 }
 
 // Screens. The address keeps the current one, so the phone's back button works.
@@ -19,6 +20,7 @@ function show(name) {
   document.querySelectorAll('nav a').forEach(a => {
     if (a.hash === '#' + name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  document.documentElement.dataset.screen = name;
   if (moved) document.querySelector('main').scrollTop = 0;
   if (name === 'city') startCity();
 }
@@ -29,7 +31,8 @@ window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 function drawTheme() {
   const day = document.documentElement.classList.contains('day');
   $('theme').textContent = day ? 'Night' : 'Day';
-  document.querySelector('meta[name=theme-color]').content = day ? '#cfe6f2' : '#1a2244';
+  // The phone's status bar matches the top of the sky.
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky').trim();
 }
 $('theme').onclick = () => {
   store.set(KEY + '-theme', document.documentElement.classList.toggle('day') ? 'day' : 'night');
@@ -54,7 +57,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { sy
 window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
 window.addEventListener('storage', sync);
 
-drawTheme();
+keepSafe();
 drawDates();
 render();
 if (location.hash.slice(1) in SCREENS) show(location.hash.slice(1));

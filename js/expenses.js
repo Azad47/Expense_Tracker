@@ -92,7 +92,8 @@ function renderExpenses() {
   const left = data.budget - total;
   // With one category picked, this screen shows only that category.
   $('oneCat').hidden = $('showAll').hidden = !onlyCat;
-  $('allCats').hidden = $('budgetLine').hidden = !!onlyCat;
+  $('budgetLine').hidden = !!onlyCat;
+  $('allCats').hidden = !!onlyCat || !items.length;
   if (onlyCat) $('oneCat').replaceChildren(dot(onlyCat), onlyCat);
   $('total').textContent = money(addUp(shown));
   $('left').textContent = onlyCat ? plural(shown.length, 'expense') : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
@@ -114,7 +115,6 @@ function renderExpenses() {
     return box;
   }));
 
-  if (!items.length) $('cats').textContent = 'Nothing yet.';
 
   $('list').replaceChildren(...(onlyCat || fullList ? shown : shown.slice(0, LATEST)).map(x => {
     const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
@@ -123,16 +123,15 @@ function renderExpenses() {
       el('small', [niceDate(x.date), x.pay, x.note].filter(Boolean).join(' · ')));
     edit.onclick = () => editExpense(x);
     del.onclick = () => {
-      if (!confirm('Delete this expense?')) return;
-      data.items = data.items.filter(i => i.id !== x.id);
-      if (editing === x) stopEditing();
-      // Deleting a bill's latest payment makes that bill due again.
-      const bill = data.bills.find(b => b.id === x.bill);
-      if (bill && x.billNo === bill.paid - 1) {
-        bill.paid--;
-        if (editingBill === bill) resetBillForm();
-      }
-      save();
+      withUndo('Deleted ' + money(x.amount) + ' · ' + x.cat, () => {
+        data.items = data.items.filter(i => i.id !== x.id);
+        // Deleting a bill's latest payment makes that bill due again.
+        const bill = data.bills.find(b => b.id === x.bill);
+        if (bill && x.billNo === bill.paid - 1) {
+          bill.paid--;
+          if (editingBill === bill) resetBillForm();
+        }
+      });
     };
     acts.append(edit, del);
     row.append(info, acts);
@@ -140,17 +139,26 @@ function renderExpenses() {
   }));
   $('moreList').hidden = !!onlyCat || shown.length <= LATEST;
   $('moreList').textContent = fullList ? 'Show latest ' + LATEST : 'Show all ' + plural(shown.length, 'expense');
-  if (!shown.length) $('list').textContent = 'Nothing logged this month.';
+  if (!shown.length) {
+    const plots = el('span', '', 'towers empty');
+    plots.append(el('i'), el('i'), el('i'));
+    $('list').replaceChildren(plots, el('p', 'No ' + (onlyCat ? onlyCat + ' ' : '') + 'expenses in ' + monthTitle($('month').value), 'none'));
+  }
 }
 $('form').onsubmit = e => {
   e.preventDefault();
   const amount = amountIn('amount');
-  if (!(amount > 0)) return showForm('Enter an amount first');
-  if (!$('cat').value) return showForm('Pick a category first');
-  if (!$('date').value) return showForm('Pick a date first');
+  const missing = !(amount > 0) ? 'Enter an amount first' : !$('cat').value ? 'Pick a category first'
+    : !$('date').value ? 'Pick a date first' : '';
+  if (missing) {
+    showForm(missing);
+    $('amount').focus(); // closes the phone's keyboard if the note was being typed
+    return;
+  }
   const x = {amount, cat: $('cat').value,
     pay: $('pay').value, date: $('date').value, note: $('note').value.trim()};
   $('month').value = x.date.slice(0, 7);
+  const adding = !editing;
   if (editing) {
     Object.assign(editing, x);
     stopEditing();
@@ -161,8 +169,14 @@ $('form').onsubmit = e => {
     selected = x.cat;
   }
   if (x.cat !== onlyCat) onlyCat = null;
-  save();
-  if (selected === x.cat && !$('viewCity').hidden) selectCat(x.cat); // brings its button into view
+  if (!save()) return;
+  toast(adding ? 'Added ' + money(x.amount) + ' to ' + x.cat : 'Changes saved');
+  if (!adding) return;
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (!$('viewCity').hidden) {
+    selectCat(x.cat); // brings its button into view
+    if (city && !flat) city.pay(x.cat);
+  }
 };
 
 function budgetLink() {
@@ -170,7 +184,12 @@ function budgetLink() {
   b.onclick = () => { show('more'); $('budget').focus(); };
   return b;
 }
-$('budget').onchange = () => { data.budget = amountIn('budget'); save(); };
+$('budget').onchange = () => {
+  data.budget = amountIn('budget');
+  if (save()) toast(data.budget ? 'Budget set to ' + money(data.budget) : 'Budget removed');
+};
+// Enter, Go or Done on the keyboard: leaving the box saves it and closes the keyboard.
+$('budgetForm').onsubmit = e => { e.preventDefault(); $('budget').blur(); };
 function moveMonth(by) { pickMonth(shiftMonth($('month').value, by)); }
 $('prevMonth').onclick = () => moveMonth(-1);
 $('nextMonth').onclick = () => moveMonth(1);

@@ -101,7 +101,7 @@ $('catForm').onsubmit = e => {
     c.color = catColor;
   } else data.cats.splice(-1, 0, {name, color: catColor}); // before Other
   $('catBox').close();
-  save();
+  if (save()) toast(name + ' saved');
   if (afterCat) afterCat(name);
 };
 function moveCat(from, to) {

@@ -58,6 +58,7 @@ function selectCat(c) {
   const row = [$('chips'), $('flat')].find(e => e.contains(document.activeElement));
   const place = row && [...row.children].indexOf(document.activeElement);
   renderCity();
+  if (c && city && !flat) city.hop(c);
   if (row) row.children[place].focus({preventScroll: true});
   $('chips').scrollLeft = x;
   const chip = $('chips').children[catNames().indexOf(c)];
@@ -70,18 +71,41 @@ let loading = false;
 function startCity() {
   drawMode();
   if (flat || city || loading) return;
+  if (window.THREE) return makeCity();
   loading = true;
   const script = el('script');
   script.src = 'js/vendor/three.min.js';
-  script.onload = () => {
-    loading = false;
-    if (flat) return;
-    $('canvas').hidden = false;
-    try { city = buildCity(); } catch (e) { console.warn('3D is unavailable.', e); goFlat(); }
-    drawMode();
-  };
+  script.onload = () => { loading = false; makeCity(); };
   script.onerror = () => { loading = false; goFlat(); };
   document.body.append(script);
+}
+function makeCity() {
+  if (flat || city) return;
+  $('canvas').hidden = false;
+  try { city = buildCity(); } catch (e) { console.warn('3D is unavailable.', e); goFlat(); }
+  drawMode();
+}
+// Phones may take the graphics memory back while the app is in the background. The old scene is
+// then useless, so a new one is built on a new canvas once the app is on screen again.
+let losses = [];
+function cityLost() {
+  if (!city) return;
+  city.stop();
+  $('tag').hidden = true;
+  city = null;
+  drawMode();
+  const time = Date.now();
+  losses = losses.filter(t => time - t < 60000).concat(time);
+  const again = () => {
+    if (document.hidden) return document.addEventListener('visibilitychange', again, {once: true});
+    setTimeout(() => {
+      if (city) return;
+      if (losses.length > 3) return goFlat(); // keeps failing on this phone
+      $('canvas').replaceWith($('canvas').cloneNode());
+      if (!$('viewCity').hidden) makeCity(); // otherwise it is built when the city is opened
+    }, 300);
+  };
+  again();
 }
 function goFlat() { flat = true; renderCity(); drawMode(); }
 function drawMode() {
@@ -139,17 +163,21 @@ function buildCity() {
     put(g, new T.IcosahedronGeometry(0.21 * s, 0), s > 1 ? leafDark : leafLight, x, 0.45, z);
   };
 
-  // Window pattern: one tile is a floor with three windows
+  // Window pattern: one tile is two floors with three windows each. Built from plain bytes, not a
+  // drawn canvas: phones can wipe canvases in the background, which left buildings without windows.
+  const pattern = new Uint8Array(128 * 64 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+    const i = Math.min(2, Math.floor(x / 42.7)), j = Math.floor(y / 32), inX = x - i * 42.7, inY = y - j * 32;
+    const lit = inX >= 13 && inX < 30 && inY >= 8 && inY < 25 && (i * 2 + j) % 5 !== 3;
+    pattern.set(lit ? [255, 255, 255, 255] : [0, 0, 0, 255], (y * 128 + x) * 4);
+  }
   const tile = () => {
-    const c = document.createElement('canvas');
-    c.width = 96; c.height = 64;
-    const x = c.getContext('2d');
-    x.fillStyle = '#000'; x.fillRect(0, 0, 96, 64);
-    x.fillStyle = '#fff';
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++)
-      if ((i * 2 + j) % 5 !== 3) x.fillRect(10 + i * 32, 8 + j * 32, 13, 17);
-    const t = new T.CanvasTexture(c);
+    const t = new T.DataTexture(pattern, 128, 64, T.RGBAFormat);
     t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.magFilter = T.LinearFilter;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
     return t;
   };
 
@@ -187,6 +215,7 @@ function buildCity() {
     world.add(town);
     hits = [];
     blocks = [];
+    coins = [];
     side = data.cats.length > 9 ? 4 : 3;
     const width = side * 3.2 + 0.8, at = i => (i - (side - 1) / 2) * 3.2;
     put(town, box(width, 0.5, width), ground, 0, -0.29, 0);
@@ -240,9 +269,35 @@ function buildCity() {
 
   // Same scale for every building, so heights can be compared fairly.
   const target = c => now.cats[c].spent / now.scale * 8;
+  // Coins drop onto a building when an expense is added to it, and a picked building gives a small hop.
+  const coinShape = new T.CylinderGeometry(0.2, 0.2, 0.07, 18), gold = mat('#ffcf4a', {emissive: '#c98a10', emissiveIntensity: 0.5});
+  let coins = [];
+  function hop(c) { const b = blocks.find(x => x.c === c); if (b && !still) { b.hop = performance.now(); wake(); } }
+  function pay(c) {
+    const b = blocks.find(x => x.c === c);
+    if (!b || still) return;
+    for (let i = 0; i < 6; i++) {
+      const m = put(b.plot, coinShape, gold, (i % 3 - 1) * 0.4, 0, (i % 2 - 0.5) * 0.6);
+      m.visible = false;
+      coins.push({m, b, start: performance.now() + i * 90});
+    }
+    wake();
+  }
+  function moveCoins(time) {
+    coins = coins.filter(({m, b, start}) => {
+      const t = (time - start) / 650;
+      if (t >= 1) { b.plot.remove(m); b.hop = time; return false; }
+      m.visible = t > 0;
+      m.position.y = b.h + 0.3 + 4 * (1 - t * t);
+      m.rotation.set(t * 7, t * 3, 0);
+      return true;
+    });
+    return coins.length > 0;
+  }
   let turn = 0, turnTo = 0, queued = false, last = 0, slow = 0, reduced = false;
   function frame(time) {
     queued = false;
+    if (stopped) return;
     // Slow phones: after a run of slow frames, give up shadows and extra sharpness.
     slow = last && time - last > 45 ? slow + 1 : 0;
     last = time;
@@ -258,13 +313,17 @@ function buildCity() {
       if (Math.abs(goal - b.h) > 0.004) moving = true; else b.h = goal;
       const on = b.h > 0.01;
       b.body.visible = b.roof.visible = on;
-      b.body.scale.y = Math.max(b.h, 0.01);
+      const t = b.hop ? (time - b.hop) / 420 : 1, squash = t < 1 ? Math.sin(t * Math.PI * 2) * (1 - t) * 0.16 : 0;
+      if (t < 1) moving = true; else b.hop = 0;
+      b.body.scale.set(1 + squash, Math.max(b.h, 0.01), 1 + squash);
+      b.roof.scale.setScalar(1 + squash);
       b.body.position.y = 0.08 + b.h / 2;
       b.roof.position.y = 0.08 + b.h;
       b.tex.repeat.set(1, Math.max(b.h / 1.0, 0.3));
       b.crane.visible = now.cats[b.c].due > 0;
       b.pad.material.color.set(b.c === selected ? '#ffc954' : night ? '#5d7f74' : '#94c793');
     }
+    if (moveCoins(time)) moving = true;
     smog.visible = now.over;
     renderer.render(scene, cam);
     placeTag();
@@ -299,8 +358,10 @@ function buildCity() {
     cam.updateProjectionMatrix();
     wake();
   }
-  new ResizeObserver(size).observe(stage);
-  canvas.addEventListener('webglcontextrestored', wake);
+  const watch = new ResizeObserver(size);
+  watch.observe(stage);
+  let stopped = false;
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cityLost(); });
 
   let down = null;
   canvas.onpointerdown = e => { down = {x: e.clientX, y: e.clientY, turn: turnTo, moved: false}; canvas.setPointerCapture(e.pointerId); };
@@ -332,5 +393,5 @@ function buildCity() {
   }
   layout();
   light();
-  return {update: light, layout};
+  return {update: light, layout, hop, pay, stop() { stopped = true; watch.disconnect(); }};
 }

@@ -31,6 +31,7 @@ $('backupSave').onclick = () => {
   const time = Date.now();
   download(backupFile());
   backedUp(time);
+  toast('Backup downloaded. Keep a copy off this device.');
 };
 $('backupSend').onclick = async () => {
   const time = Date.now();
@@ -40,6 +41,7 @@ $('backupSend').onclick = async () => {
     return;
   }
   backedUp(time);
+  toast('Backup sent');
 };
 try { $('backupSend').hidden = !navigator.canShare({files: [backupFile()]}); } catch (e) {}
 if (!$('backupSend').hidden) $('backupSave').className = 'second';

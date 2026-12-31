@@ -117,7 +117,7 @@ if (lastRaw) {
 
 function save() {
   const raw = JSON.stringify(data), ok = store.set(KEY, raw);
-  if (ok) lastRaw = raw;
+  if (ok) { lastRaw = raw; keepSafe(); }
   else alert('Could not save. Browser storage is blocked or full.');
   render();
   return ok;
