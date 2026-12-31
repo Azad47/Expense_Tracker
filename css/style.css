@@ -42,11 +42,6 @@ input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 .main{background:var(--gold);color:#1a2244}
 .second{border:1px solid var(--line);margin-top:8px}
 .quiet{color:var(--soft);font-weight:400;margin-top:4px}
-a.main,a.second{text-align:center;text-decoration:none}
-a.second{color:var(--text)}
-#remindNote{margin:12px 0 0}
-#remindSend+p{margin-top:9px}
-h3{font-size:14px;margin:16px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
 section>.main{margin-bottom:14px}
 
 .total{font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}

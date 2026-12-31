@@ -17,7 +17,6 @@ stays in their own browser.
 | `js/calendar.js` | Month and date pickers |
 | `js/backup.js` | Backup and restore |
 | `js/install.js` | Install button and offline setup |
-| `js/reminder.js` | Daily reminder through the phone's calendar |
 | `js/city.js` | The 3D city, and the flat one for slower phones |
 | `js/app.js` | Draws the page and switches screens; loaded last |
 | `js/vendor/three.min.js` | three.js r128 (MIT licence), used by the city |
