@@ -28,7 +28,7 @@ function drawYear() {
 }
 function pickMonth(month) {
   $('month').value = month;
-  fullList = false;
+  fullList = search.all = false; // picking a month also narrows a search to it
   $('monthBox').close();
   render();
 }
@@ -49,7 +49,8 @@ function drawDates() {
   const now = iso(new Date());
   DATE_FIELDS.forEach(id => {
     const v = $(id).value;
-    $(id + 'Button').textContent = !v ? 'Pick a date' : v === now ? 'Today' : v === shiftDay(now, -1) ? 'Yesterday' : niceDate(v);
+    $(id + 'Button').classList.toggle('unset', !v);
+    $(id + 'Button').textContent = !v ? (id === 'date' ? 'Day in ' + monthTitle(addMonth, 'short').split(' ')[0] + '?' : 'Pick a date') : v === now ? 'Today' : v === shiftDay(now, -1) ? 'Yesterday' : niceDate(v);
   });
 }
 function drawDays(focus) {
@@ -77,11 +78,12 @@ function pickDay(day) {
   $(dateField).value = day;
   drawDates();
   $('dayBox').close();
+  if (dateField === 'date') showForm();
 }
 DATE_FIELDS.forEach(id => {
   $(id + 'Button').onclick = () => {
     dateField = id;
-    shownMonth = ($(id).value || iso(new Date())).slice(0, -3);
+    shownMonth = $(id).value.slice(0, -3) || (id === 'date' ? addMonth : iso(new Date()).slice(0, -3));
     const now = iso(new Date());
     // Upcoming payments look ahead; everything else has usually just happened.
     const quick = id === 'billDate' ? [['Today', now], ['Tomorrow', shiftDay(now, 1)], ['1st of next month', shiftMonth(now, 1) + '-01']]

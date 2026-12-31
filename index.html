@@ -46,10 +46,28 @@
     <p id="building" class="soft"><span class="towers" aria-hidden="true"><i></i><i></i><i></i></span>Building your city…</p>
     <div id="cityInfo"><div id="infoText" aria-live="polite"></div><button class="pill" id="seeList" hidden>See expenses</button></div>
   </div>
-  <div id="chips"></div>
+  <div id="chips" class="cards"></div>
 </section>
 
 <section id="viewExpenses" aria-label="Expenses" hidden>
+  <form id="searchForm" role="search">
+    <i id="searchIcon" data-icon="search"></i><button type="button" id="searchClose" data-icon="arrow" aria-label="Close search" hidden></button>
+    <input id="search" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" placeholder="Search expenses" aria-label="Search expenses">
+    <button type="button" id="searchClear" data-icon="cross" aria-label="Clear the words" hidden></button>
+  </form>
+  <div id="found" hidden>
+    <div class="either" id="foundScope" role="group" aria-label="Months"></div>
+    <div class="cards" id="foundCats" role="group" aria-label="Category"></div>
+    <div class="filters" id="foundPays" role="group" aria-label="Paid by"></div>
+    <div class="card">
+      <h2 id="foundTotal" aria-live="polite"></h2>
+      <p class="soft" id="foundHint" hidden>Try another word, or turn off a filter.</p>
+      <div id="foundList"></div>
+      <button class="second" id="foundMore" hidden></button>
+      <button class="second" id="foundElsewhere" hidden></button>
+    </div>
+  </div>
+  <div id="summary">
   <div class="card">
     <div class="row"><h2 id="oneCat" hidden></h2><button class="pill" id="showAll" hidden>Show all</button></div>
     <div class="total" id="total"></div>
@@ -61,6 +79,7 @@
     <h2>Expenses</h2>
     <div id="list"></div>
     <button class="second" id="moreList" hidden></button>
+  </div>
   </div>
 </section>
 
@@ -213,6 +232,7 @@
 <script src="js/icons.js?v=2"></script>
 <script src="js/feedback.js?v=2"></script>
 <script src="js/expenses.js?v=2"></script>
+<script src="js/search.js?v=2"></script>
 <script src="js/bills.js?v=2"></script>
 <script src="js/categories.js?v=2"></script>
 <script src="js/calendar.js?v=2"></script>

@@ -13,7 +13,7 @@ function fillForm(x) { FIELDS.forEach(f => $(f).value = x[f] === undefined ? '' 
 function showForm(error) {
   $('formTitle').textContent = editing ? 'Edit expense' : 'Add expense';
   $('formSave').textContent = editing ? 'Save changes' : 'Add expense';
-  $('formError').textContent = error || ($('cat').value ? '' : 'Pick a category');
+  $('formError').textContent = error || (!$('cat').value ? 'Pick a category' : !$('date').value ? 'Pick the day' : '');
   drawDates();
   catNames().forEach((c, i) => $('pick').children[i].setAttribute('aria-pressed', c === $('cat').value));
 }
@@ -27,9 +27,8 @@ function press(key) {
   showForm();
 }
 ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].forEach(key => {
-  const b = el('button', key);
+  const b = key === '⌫' ? iconButton('back', 'Delete last digit') : el('button', key);
   b.type = 'button';
-  if (key === '⌫') b.setAttribute('aria-label', 'Delete last digit');
   if (key === '.') b.setAttribute('aria-label', 'Decimal point');
   b.onclick = () => press(key);
   $('pad').append(b);
@@ -44,9 +43,19 @@ function openSheet() {
   $('sheet').scrollTop = 0;
   $('amount').focus();
 }
+// Looking at another month, a new expense belongs there, but only the person knows the day. The
+// date is left for them to pick, so today's coffee cannot slip into last month unnoticed.
+let addMonth = today.slice(0, 7);
+function startDate() {
+  const viewing = !$('viewCity').hidden || !$('viewExpenses').hidden && !search.all;
+  addMonth = viewing ? $('month').value : today.slice(0, 7);
+  const halfTyped = $('amount').value || $('note').value;
+  if (!halfTyped || !$('date').value) $('date').value = addMonth === today.slice(0, 7) ? today : '';
+}
 function addExpense() {
+  startDate();
   // Starts with the category being looked at, if any.
-  const looking = !$('viewCity').hidden ? selected : !$('viewExpenses').hidden ? onlyCat : null;
+  const looking = !$('viewCity').hidden ? selected : !$('viewExpenses').hidden ? onlyCat || search.cat : null;
   if (!$('cat').value && looking) $('cat').value = looking;
   openSheet();
 }
@@ -77,6 +86,7 @@ let fullList = false;
 $('moreList').onclick = () => { fullList = !fullList; render(); };
 function showOnly(cat) {
   onlyCat = cat;
+  closeSearch();
   render();
   document.querySelector('main').scrollTop = 0;
 }
@@ -85,8 +95,10 @@ $('showAll').onclick = () => showOnly(null);
 const addUp = list => Math.round(list.reduce((s, x) => s + x.amount, 0) * 100) / 100;
 const monthItems = () => data.items.filter(x => x.date.startsWith($('month').value + '-'));
 
+const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+
 function renderExpenses() {
-  const items = monthItems().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const items = monthItems().sort(newestFirst);
   const shown = onlyCat ? items.filter(x => groupOf(x) === onlyCat) : items;
   const total = addUp(items);
   const left = data.budget - total;
@@ -115,29 +127,7 @@ function renderExpenses() {
     return box;
   }));
 
-
-  $('list').replaceChildren(...(onlyCat || fullList ? shown : shown.slice(0, LATEST)).map(x => {
-    const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
-    const what = money(x.amount) + ' ' + x.cat;
-    const edit = iconButton('edit', 'Edit ' + what, 'edit'), del = iconButton('trash', 'Delete ' + what, 'del');
-    info.append(el('strong', money(x.amount) + ' · ' + x.cat),
-      el('small', [niceDate(x.date), x.pay, x.note].filter(Boolean).join(' · ')));
-    edit.onclick = () => editExpense(x);
-    del.onclick = () => {
-      withUndo('Deleted ' + money(x.amount) + ' · ' + x.cat, () => {
-        data.items = data.items.filter(i => i.id !== x.id);
-        // Deleting a bill's latest payment makes that bill due again.
-        const bill = data.bills.find(b => b.id === x.bill);
-        if (bill && x.billNo === bill.paid - 1) {
-          bill.paid--;
-          if (editingBill === bill) resetBillForm();
-        }
-      });
-    };
-    acts.append(edit, del);
-    row.append(dot(groupOf(x)), info, acts);
-    return row;
-  }));
+  $('list').replaceChildren(...(onlyCat || fullList ? shown : shown.slice(0, LATEST)).map(expenseRow));
   $('moreList').hidden = !!onlyCat || shown.length <= LATEST;
   $('moreList').textContent = fullList ? 'Show latest ' + LATEST : 'Show all ' + plural(shown.length, 'expense');
   if (!shown.length) {
@@ -146,14 +136,37 @@ function renderExpenses() {
     $('list').replaceChildren(plots, el('p', 'No ' + (onlyCat ? onlyCat + ' ' : '') + 'expenses in ' + monthTitle($('month').value) + '. Tap + to add one.', 'none'));
   }
 }
+function expenseRow(x) {
+  const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
+  const what = money(x.amount) + ' ' + x.cat;
+  const edit = iconButton('edit', 'Edit ' + what, 'edit'), del = iconButton('trash', 'Delete ' + what, 'del');
+  info.append(el('strong', money(x.amount) + ' · ' + x.cat),
+    el('small', [niceDate(x.date), x.pay, x.note].filter(Boolean).join(' · ')));
+  edit.onclick = () => editExpense(x);
+  del.onclick = () => {
+    withUndo('Deleted ' + money(x.amount) + ' · ' + x.cat, () => {
+      data.items = data.items.filter(i => i.id !== x.id);
+      // Deleting a bill's latest payment makes that bill due again.
+      const bill = data.bills.find(b => b.id === x.bill);
+      if (bill && x.billNo === bill.paid - 1) {
+        bill.paid--;
+        if (editingBill === bill) resetBillForm();
+      }
+    });
+  };
+  acts.append(edit, del);
+  row.append(dot(groupOf(x)), info, acts);
+  return row;
+}
 $('form').onsubmit = e => {
   e.preventDefault();
   const amount = amountIn('amount');
   const missing = !(amount > 0) ? 'Enter an amount first' : !$('cat').value ? 'Pick a category first'
-    : !$('date').value ? 'Pick a date first' : '';
+    : !$('date').value ? 'Pick the day' : '';
   if (missing) {
     showForm(missing);
     $('amount').focus(); // closes the phone's keyboard if the note was being typed
+    if (amount > 0 && $('cat').value) $('dateButton').click(); // only the day is missing
     return;
   }
   const x = {amount, cat: $('cat').value,

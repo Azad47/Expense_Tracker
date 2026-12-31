@@ -5,6 +5,7 @@ function render() {
   renderBills();
   renderBackup();
   renderExpenses();
+  renderSearch();
   renderCity();
   drawTheme(); // the sky changes when the month goes over budget
 }
@@ -21,6 +22,7 @@ function show(name) {
     if (a.hash === '#' + name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   document.documentElement.dataset.screen = name;
+  if (name !== 'expenses' && search.on) { closeSearch(); renderSearch(); }
   if (moved) document.querySelector('main').scrollTop = 0;
   if (name === 'city') startCity();
 }

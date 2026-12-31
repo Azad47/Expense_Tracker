@@ -14,6 +14,7 @@ stays in their own browser.
 | `js/icons.js` | Icons for tabs, actions and categories |
 | `js/feedback.js` | Short messages, undo, closing sheets |
 | `js/expenses.js` | Expenses, monthly summary, CSV export |
+| `js/search.js` | Search and filters |
 | `js/bills.js` | Upcoming payments: rent, subscriptions and other regular ones |
 | `js/categories.js` | Adding, editing and deleting categories |
 | `js/calendar.js` | Month and date pickers |
