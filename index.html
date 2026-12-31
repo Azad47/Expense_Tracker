@@ -26,6 +26,7 @@
 </div>
 <div class="card notice slim" id="nudge" hidden>
   <p id="nudgeText"></p>
+  <button class="soft" id="nudgeLater">Later</button>
   <button class="pill" id="nudgeGo">Back up now</button>
 </div>
 <div id="months">
@@ -121,6 +122,10 @@
     <h2>Spreadsheet</h2>
     <button class="second" id="export">Export all as CSV</button>
   </div>
+  <div class="card">
+    <h2>Help</h2>
+    <button class="second" id="guideAgain">Show the guide</button>
+  </div>
 </section>
 </main>
 
@@ -196,6 +201,13 @@
   <button class="main" id="restoreGo">Restore backup</button>
   <button class="quiet" id="restoreCancel">Cancel</button>
 </dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div id="guideArt" aria-hidden="true"></div>
+  <div id="guideWords" aria-live="polite"><h2 id="guideTitle" tabindex="-1" autofocus></h2><p id="guideText" class="soft"></p></div>
+  <p id="guideCount" class="soft"></p>
+  <button class="main" id="guideNext"></button>
+  <button class="quiet" id="guideSkip"></button>
+</dialog>
 <div id="toast" role="status"></div>
 <script src="js/data.js?v=2"></script>
 <script src="js/icons.js?v=2"></script>
@@ -205,6 +217,7 @@
 <script src="js/categories.js?v=2"></script>
 <script src="js/calendar.js?v=2"></script>
 <script src="js/backup.js?v=2"></script>
+<script src="js/guide.js?v=2"></script>
 <script src="js/install.js?v=2"></script>
 <script src="js/city.js?v=2"></script>
 <script src="js/app.js?v=2"></script>

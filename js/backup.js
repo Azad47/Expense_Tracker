@@ -1,4 +1,6 @@
 // Backup, restore and the notice about unreadable data.
+const LATER_KEY = KEY + '-backup-later'; // when Later was tapped on the reminder
+const LATER_FOR = 3 * 864e5;
 function renderBackup() {
   const last = Number(store.get(BACKUP_KEY)) || 0;
   const days = Math.max(0, Math.round((new Date(iso(new Date())) - new Date(iso(new Date(last)))) / 864e5));
@@ -7,7 +9,8 @@ function renderBackup() {
   const added = data.items.filter(x => x.id > last).length;
   $('backupInfo').textContent = !last ? 'No backup yet.'
     : 'Last backup: ' + when + (added ? ' · ' + plural(added, 'new expense') + ' since' : '');
-  $('nudge').hidden = !(last ? days >= 14 && added : added >= 5);
+  const since = Date.now() - (Number(store.get(LATER_KEY)) || 0), later = since >= 0 && since < LATER_FOR;
+  $('nudge').hidden = later || !(last ? days >= 14 && added : added >= 5);
   $('nudgeText').textContent = last ? 'Your last backup was ' + when + '. ' + plural(added, 'expense') + ' added since then.'
     : 'You have ' + plural(added, 'expense') + ' and no backup yet.';
   $('damaged').hidden = !store.get(DAMAGED_KEY);
@@ -38,6 +41,7 @@ $('backupSend').onclick = async () => {
   try { await navigator.share({files: [backupFile()]}); }
   catch (e) {
     if (e.name !== 'AbortError') alert('Could not open the share menu. Use Download backup instead.');
+    if (e.name !== 'AbortError') openBackup();
     return;
   }
   backedUp(time);
@@ -45,7 +49,14 @@ $('backupSend').onclick = async () => {
 };
 try { $('backupSend').hidden = !navigator.canShare({files: [backupFile()]}); } catch (e) {}
 if (!$('backupSend').hidden) $('backupSave').className = 'second';
-$('nudgeGo').onclick = () => { show('more'); $('backup').scrollIntoView(); };
+function openBackup() { show('more'); $('backup').scrollIntoView(); }
+// The same as the main button in More: the share menu if there is one, otherwise a download.
+$('nudgeGo').onclick = () => ($('backupSend').hidden ? $('backupSave') : $('backupSend')).click();
+$('nudgeLater').onclick = () => {
+  store.set(LATER_KEY, Date.now());
+  renderBackup();
+  toast('Reminder hidden for 3 days');
+};
 
 const summary = d => plural(d.items.length, 'expense') + ' and ' + plural(d.bills.length, 'regular payment');
 let restoring = null;

@@ -18,6 +18,7 @@ stays in their own browser.
 | `js/categories.js` | Adding, editing and deleting categories |
 | `js/calendar.js` | Month and date pickers |
 | `js/backup.js` | Backup and restore |
+| `js/guide.js` | The short guide for new people |
 | `js/install.js` | Install button and offline setup |
 | `js/city.js` | The 3D city, and the flat one for slower phones |
 | `js/app.js` | Draws the page and switches screens; loaded last |

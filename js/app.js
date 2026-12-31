@@ -62,3 +62,4 @@ drawDates();
 render();
 if (location.hash.slice(1) in SCREENS) show(location.hash.slice(1));
 else { history.replaceState(null, '', '#city'); show('city'); }
+startGuide();
