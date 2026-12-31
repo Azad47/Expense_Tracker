@@ -46,7 +46,6 @@
     <div id="cityInfo"><div id="infoText" aria-live="polite"></div><button class="pill" id="seeList" hidden>See expenses</button></div>
   </div>
   <div id="chips"></div>
-  <button class="main" data-add>Add expense</button>
 </section>
 
 <section id="viewExpenses" aria-label="Expenses" hidden>
@@ -56,7 +55,6 @@
     <div class="soft" id="left"></div>
     <div class="bar" id="budgetLine"><div id="budgetBar"></div></div>
   </div>
-  <button class="main" data-add>Add expense</button>
   <div class="card" id="allCats"><h2>By category</h2><div id="cats"></div></div>
   <div class="card">
     <h2>Expenses</h2>
@@ -127,7 +125,11 @@
 </main>
 
 <nav aria-label="Screens">
-  <a href="#city">City</a><a href="#expenses">Expenses</a><a href="#bills">Upcoming<span id="billsBadge" hidden></span></a><a href="#more">More</a>
+  <a href="#city"><i data-icon="city"></i>City</a>
+  <a href="#expenses"><i data-icon="list"></i>Expenses</a>
+  <button data-add aria-label="Add expense"><i data-icon="plus"></i>Add</button>
+  <a href="#bills"><i data-icon="calendar"><span id="billsBadge" hidden></span></i>Upcoming</a>
+  <a href="#more"><i data-icon="more"></i>More</a>
 </nav>
 
 <dialog id="sheet" aria-labelledby="formTitle">
@@ -154,6 +156,9 @@
     <h2 id="catTitle"></h2>
     <label>Name<input id="catName" maxlength="20" autocomplete="off"></label>
     <div id="catIdeas"></div>
+    <div class="soft">Icon</div>
+    <div id="catIcons" role="group" aria-label="Icon"></div>
+    <div class="soft">Colour</div>
     <div id="catColors" role="group" aria-label="Colour"></div>
     <div id="catError" class="soft" aria-live="polite"></div>
     <button class="main" id="catSave">Save category</button>
@@ -193,6 +198,7 @@
 </dialog>
 <div id="toast" role="status"></div>
 <script src="js/data.js?v=2"></script>
+<script src="js/icons.js?v=2"></script>
 <script src="js/feedback.js?v=2"></script>
 <script src="js/expenses.js?v=2"></script>
 <script src="js/bills.js?v=2"></script>

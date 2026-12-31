@@ -25,9 +25,10 @@ function renderCity() {
   $('canvas').setAttribute('aria-label', '3D city of spending. The same amounts are on the buttons below.');
 
   const press = (b, c) => { b.setAttribute('aria-pressed', c === selected); b.onclick = () => selectCat(c === selected ? null : c); };
+  $('chips').classList.toggle('many', data.cats.length > 5);
   $('chips').replaceChildren(...catNames().map(c => {
     const b = el('button');
-    b.append(dot(c), c, el('b', money(now.cats[c].spent)));
+    b.append(dot(c), el('span', c), el('b', money(now.cats[c].spent)));
     press(b, c);
     return b;
   }));
@@ -46,7 +47,7 @@ function renderCity() {
   if (pick) $('infoText').replaceChildren(el('strong', selected + ' · ' + money(pick.spent)), el('br'),
     [pick.n ? (pick.spent / now.total < 0.01 ? 'Under 1' : Math.round(pick.spent / now.total * 100)) + '% of spending · ' + plural(pick.n, 'expense') : 'Empty plot. Nothing spent here.',
       pick.due ? money(pick.due) + ' still to pay' : ''].filter(Boolean).join(' · '));
-  else $('infoText').textContent = !now.total ? 'Add an expense to put up your first building.'
+  else $('infoText').textContent = !now.total ? 'Tap + to put up your first building.'
     : now.over ? 'Over budget. Smog has settled on the city.' : '';
   if (flat) $('tag').hidden = true;
   else if (city) city.update();

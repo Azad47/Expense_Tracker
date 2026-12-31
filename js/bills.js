@@ -89,8 +89,8 @@ function renderBills() {
     : due ? money(due) + ' still to pay this month' : 'All paid for this month';
   const sorted = [...data.bills].sort((a, b) => dueDate(a).localeCompare(dueDate(b)));
   $('bills').replaceChildren(...sorted.map(b => {
-    const row = el('div', '', 'item bill'), info = el('div'), acts = el('div', '', 'acts');
-    const pay = el('button', 'Mark paid', 'pay'), edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
+    const row = el('div', '', 'item bill'), top = el('div', '', 'who'), info = el('div'), acts = el('div', '', 'acts');
+    const pay = el('button', 'Mark paid', 'pay'), edit = iconButton('edit', 'Edit ' + b.name, 'edit'), del = iconButton('trash', 'Delete ' + b.name, 'del');
     const date = dueDate(b);
     const every = {week: 'weekly', month: 'monthly', quarter: 'every 3 months', year: 'yearly'}[b.every];
     info.append(el('strong', b.name), el('small', money(b.amount) + ' · ' + every),
@@ -105,7 +105,8 @@ function renderBills() {
       });
     };
     acts.append(pay, edit, del);
-    row.append(info, acts);
+    top.append(dot(groupOf(b)), info);
+    row.append(top, acts);
     return row;
   }));
 }

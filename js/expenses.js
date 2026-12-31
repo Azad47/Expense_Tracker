@@ -46,7 +46,7 @@ function openSheet() {
 }
 function addExpense() {
   // Starts with the category being looked at, if any.
-  const looking = !$('viewCity').hidden ? selected : onlyCat;
+  const looking = !$('viewCity').hidden ? selected : !$('viewExpenses').hidden ? onlyCat : null;
   if (!$('cat').value && looking) $('cat').value = looking;
   openSheet();
 }
@@ -118,7 +118,8 @@ function renderExpenses() {
 
   $('list').replaceChildren(...(onlyCat || fullList ? shown : shown.slice(0, LATEST)).map(x => {
     const row = el('div', '', 'row item'), info = el('div'), acts = el('div', '', 'acts');
-    const edit = el('button', 'Edit', 'edit'), del = el('button', 'Delete', 'del');
+    const what = money(x.amount) + ' ' + x.cat;
+    const edit = iconButton('edit', 'Edit ' + what, 'edit'), del = iconButton('trash', 'Delete ' + what, 'del');
     info.append(el('strong', money(x.amount) + ' · ' + x.cat),
       el('small', [niceDate(x.date), x.pay, x.note].filter(Boolean).join(' · ')));
     edit.onclick = () => editExpense(x);
@@ -134,7 +135,7 @@ function renderExpenses() {
       });
     };
     acts.append(edit, del);
-    row.append(info, acts);
+    row.append(dot(groupOf(x)), info, acts);
     return row;
   }));
   $('moreList').hidden = !!onlyCat || shown.length <= LATEST;
@@ -142,7 +143,7 @@ function renderExpenses() {
   if (!shown.length) {
     const plots = el('span', '', 'towers empty');
     plots.append(el('i'), el('i'), el('i'));
-    $('list').replaceChildren(plots, el('p', 'No ' + (onlyCat ? onlyCat + ' ' : '') + 'expenses in ' + monthTitle($('month').value), 'none'));
+    $('list').replaceChildren(plots, el('p', 'No ' + (onlyCat ? onlyCat + ' ' : '') + 'expenses in ' + monthTitle($('month').value) + '. Tap + to add one.', 'none'));
   }
 }
 $('form').onsubmit = e => {

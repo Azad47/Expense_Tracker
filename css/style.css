@@ -65,12 +65,20 @@ section>.main{margin-bottom:14px}
 .bar div{height:100%;background:var(--gold)}
 .over #budgetBar{background:var(--danger)}
 #cats button{display:block;width:100%;padding:8px 0;text-align:left}
-.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dot{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;margin-right:9px;color:#1a2244;vertical-align:middle}
+.dot .icon{width:17px;height:17px;stroke-width:2.1}
+.item>.dot,.who>.dot{width:36px;height:36px;border-radius:11px;margin:0}
+.item>.dot .icon,.who>.dot .icon{width:22px;height:22px;stroke-width:1.9}
+.item>.dot+div,.who>div{flex:1;min-width:0}
+.who{display:flex;align-items:center;gap:12px}
 .item{padding:11px 0;border-top:1px solid var(--line)}
 .item small{display:block;overflow-wrap:anywhere}
 .item small.late{color:var(--danger);font-weight:600}
 .acts{display:flex;flex-shrink:0}
 .acts button{padding:10px}
+.acts .edit,.acts .del,.item>.edit{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--soft)}
+.acts .del{color:var(--danger)}
 .bill .acts{margin-top:8px}
 #billsDue{margin-bottom:10px}
 .acts .pay{background:var(--gold);color:#1a2244;border-radius:10px;padding:10px 14px;font-weight:600}
@@ -79,8 +87,8 @@ summary{cursor:pointer;font-weight:600;margin:-12px;padding:12px}
 #billBox[open] summary{margin-bottom:0}
 details form{margin-top:14px}
 
-#viewCity{height:100%;min-height:430px;display:flex;flex-direction:column;padding:4px 0 12px}
-#viewCity>.total,#viewCity>.soft{padding:0 20px}
+#viewCity{height:100%;min-height:330px;display:flex;flex-direction:column;padding:4px 0 10px}
+#viewCity>.total,#viewCity>.soft{padding:0 16px}
 #stage{flex:1;min-height:0;position:relative}
 #canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
 #building{position:absolute;inset:45% 0 auto;text-align:center}
@@ -90,21 +98,30 @@ details form{margin-top:14px}
 #flat span{display:block;border-radius:5px 5px 0 0;min-height:3px;
   background-image:repeating-linear-gradient(#0000 0 8px,#fff8 8px 14px,#0000 14px 20px);background-size:36% 20px;background-position:center 0;background-repeat:repeat-y}
 #flat button[aria-pressed=true] span{outline:3px solid var(--gold)}
-#cityInfo{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;gap:10px;padding:0 20px 4px;pointer-events:none;font-size:14px;color:var(--soft)}
+#cityInfo{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;gap:10px;padding:0 16px 6px;pointer-events:none;font-size:14px;color:var(--soft)}
 #infoText{flex:1}
 #cityInfo button{pointer-events:auto}
 #cityInfo strong{color:var(--text);font-size:16px}
-#chips{flex:none;display:flex;gap:8px;overflow-x:auto;padding:6px 20px 10px;scrollbar-width:none}
-#chips button{flex:none;background:var(--panel);border-radius:12px;padding:8px 12px;text-align:left;font-size:13px;border:2px solid transparent}
-#chips b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+/* Up to five category cards fill the row, in line with the five tabs below. With more, the next
+   one shows at the edge as a hint to scroll. */
+#chips{flex:none;display:flex;gap:8px;overflow-x:auto;padding:4px 16px 6px;scroll-padding:16px;scrollbar-width:none}
+#chips button{flex:1 0 calc((100% - 32px)/5);display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel);border-radius:14px;padding:9px 3px;font-size:12px;color:var(--soft);border:2px solid transparent}
+#chips.many button{flex-basis:76px}
+#chips .dot{margin:0 0 2px;width:30px;height:30px;border-radius:10px}
+#chips .dot .icon{width:19px;height:19px}
+#chips span{white-space:nowrap}
+#chips b{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 #chips button[aria-pressed=true],#pick button[aria-pressed=true]{border-color:var(--gold)}
-#viewCity>.main{width:calc(100% - 40px);margin:0 20px;flex:none}
 
-nav{display:flex;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
-nav a{flex:1;text-align:center;padding:14px 4px;color:var(--soft);text-decoration:none;font-size:14px;border-top:3px solid transparent}
-nav a:focus-visible{outline-offset:-4px}
-nav a[aria-current]{color:var(--text);font-weight:600;border-color:var(--gold)}
-#billsBadge{background:var(--danger);color:var(--panel);border-radius:9px;font-size:12px;font-weight:700;padding:1px 6px;margin-left:5px}
+nav{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-radius:18px 18px 0 0}
+nav a,nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0;font-size:12px;font-weight:500;color:var(--soft);text-decoration:none;white-space:nowrap}
+nav i{position:relative;display:grid;place-items:center;width:52px;height:32px;border-radius:16px;transition:background .2s}
+nav a[aria-current]{color:var(--text);font-weight:700}
+nav a[aria-current] i{background:var(--field)}
+nav button,nav button i{color:var(--text)}
+nav button i{background:var(--gold);color:#1a2244}
+nav button .icon{stroke-width:2.6}
+#billsBadge{position:absolute;top:-2px;right:4px;min-width:18px;background:var(--danger);color:var(--panel);border-radius:9px;font:700 11px/18px system-ui;text-align:center;padding:0 4px}
 
 dialog{border:0;border-radius:18px;padding:18px;width:min(360px,calc(100% - 32px));background:var(--panel);color:var(--text)}
 dialog p{margin-bottom:10px}
@@ -121,7 +138,7 @@ dialog::backdrop{background:#0009}
 }
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 
-#toast{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));width:max-content;max-width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:6px;
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));width:max-content;max-width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:6px;
   padding:4px 6px 4px 16px;min-height:48px;border-radius:14px;background:var(--text);color:var(--panel);font-size:14px;font-weight:600;box-shadow:0 6px 20px #0005;
   transform:translate(-50%,20px);opacity:0;visibility:hidden;transition:transform .2s,opacity .2s,visibility .2s}
 /* On the city it floats in the sky, clear of Add expense */
@@ -150,8 +167,10 @@ dialog::backdrop{background:#0009}
 @supports (field-sizing:content){.amount input{width:auto}}
 .amount input:focus{outline:none}
 #formError{min-height:20px;text-align:center}
+#pick .dot{width:22px;height:22px;border-radius:7px;margin-right:6px}
+#pick .dot .icon{width:15px;height:15px}
 #pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}
-#pick button{border-radius:10px;padding:8px 2px;font-size:14px;background:var(--field);border:2px solid transparent}
+#pick button{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;padding:4px 2px;font-size:14px;background:var(--field);border:2px solid transparent}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .pair label,.pair .field{margin-bottom:8px}
 .field{font-size:14px;margin-bottom:12px}
@@ -186,21 +205,26 @@ dialog::backdrop{background:#0009}
 #pad button{font-size:22px;padding:6px}
 
 .quiet.del{color:var(--danger)}
-.edit{min-height:44px;padding:6px 10px}
 #catIdeas{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
 #catIdeas .pill{background:var(--field)}
-#catColors{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+#catIcons{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:6px 0 12px}
+#catIcons button{display:grid;place-items:center;height:40px;border-radius:10px;background:var(--field)}
+#catIcons button[aria-pressed=true]{color:#1a2244}
+#catColors{margin-top:6px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 #catColors button{height:36px;border-radius:10px;border:3px solid transparent}
 #catColors button[aria-pressed=true]{border-color:var(--text)}
 #catError{min-height:26px;padding-top:4px;text-align:center}
 #pick{max-height:188px;overflow-y:auto}
+
+/* Very short screens: the label on the building already says this */
+@media (max-height:620px){#infoText:has(strong){visibility:hidden}}
 
 /* Smaller phones: keep the whole add sheet on one screen */
 @media (max-height:700px){
   .amount{font-size:30px}
   #formError{min-height:18px;font-size:13px}
   #pick{gap:5px;margin:3px 0 6px}
-  #pick button{padding:4px 2px}
+  #pick button{min-height:34px;padding:2px}
   #sheet .pair label{font-size:12px;margin-bottom:5px}
   #sheet .pair .field{font-size:12px;margin-bottom:5px}
   #sheet .date,#sheet .pair select,#note{padding:5px 8px;margin-top:1px}

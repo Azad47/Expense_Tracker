@@ -34,8 +34,7 @@ function applyCats() {
     row.append(name);
     if (c.name === 'Other') row.append(el('span', 'Always here', 'soft'));
     else {
-      const edit = el('button', 'Edit', 'edit');
-      edit.setAttribute('aria-label', 'Edit ' + c.name);
+      const edit = iconButton('edit', 'Edit ' + c.name, 'edit');
       edit.onclick = () => openCat(c);
       row.append(edit);
     }
@@ -45,7 +44,12 @@ function applyCats() {
 }
 const billDefault = () => 'Bills' in CATS ? 'Bills' : 'Other';
 
-let editingCat = null, afterCat = null, catColor = '';
+let editingCat = null, afterCat = null, catColor = '', catIcon = '';
+CAT_ICONS.forEach(name => {
+  const b = iconButton(name, name + ' icon');
+  b.onclick = () => { catIcon = name; drawCatForm(); };
+  $('catIcons').append(b);
+});
 COLORS.forEach((color, i) => {
   const b = el('button');
   b.type = 'button';
@@ -56,6 +60,10 @@ COLORS.forEach((color, i) => {
 });
 function drawCatForm(error) {
   [...$('catColors').children].forEach((b, i) => b.setAttribute('aria-pressed', COLORS[i] === catColor));
+  [...$('catIcons').children].forEach((b, i) => {
+    b.setAttribute('aria-pressed', CAT_ICONS[i] === catIcon);
+    b.style.background = CAT_ICONS[i] === catIcon ? catColor : '';
+  });
   $('catError').textContent = error || '';
 }
 function openCat(c, after) {
@@ -66,6 +74,7 @@ function openCat(c, after) {
   editingCat = c;
   afterCat = after;
   catColor = c ? c.color : nextColor(data.cats);
+  catIcon = c ? iconOf(c) : 'tag';
   $('catTitle').textContent = c ? 'Edit category' : 'New category';
   $('catName').value = c ? c.name : '';
   $('catDelete').hidden = !c;
@@ -74,7 +83,7 @@ function openCat(c, after) {
   $('catIdeas').replaceChildren(...spare.map(n => {
     const b = el('button', n, 'pill');
     b.type = 'button';
-    b.onclick = () => { $('catName').value = n; catColor = BUILT_IN[n]; drawCatForm(); };
+    b.onclick = () => { $('catName').value = n; catColor = BUILT_IN[n]; catIcon = BUILT_IN_ICONS[n]; drawCatForm(); };
     return b;
   }));
   drawCatForm();
@@ -98,8 +107,8 @@ $('catForm').onsubmit = e => {
       if (onlyCat === c.name) onlyCat = name;
       c.name = name;
     }
-    c.color = catColor;
-  } else data.cats.splice(-1, 0, {name, color: catColor}); // before Other
+    Object.assign(c, {color: catColor, icon: catIcon});
+  } else data.cats.splice(-1, 0, {name, color: catColor, icon: catIcon}); // before Other
   $('catBox').close();
   if (save()) toast(name + ' saved');
   if (afterCat) afterCat(name);

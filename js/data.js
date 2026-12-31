@@ -47,12 +47,6 @@ function el(tag, text, cls) {
   return e;
 }
 
-function dot(cat) {
-  const e = el('span', '', 'dot');
-  e.style.background = CATS[cat] || CATS.Other;
-  return e;
-}
-
 // Kept from before the app was renamed. Changing it would lose everyone's saved data.
 const KEY = 'my-expenses';
 const BACKUP_KEY = KEY + '-last-backup';       // time of the last backup
@@ -89,7 +83,7 @@ function checkCats(saved, used) {
   if (saved !== undefined && !Array.isArray(saved)) return null;
   const list = [], has = n => list.some(c => c.name.toLowerCase() === n.toLowerCase());
   const ok = c => c && typeof c.name === 'string' && c.name && c.name === c.name.trim() && c.name.length <= 20
-    && /^#[0-9a-f]{6}$/i.test(c.color) && (c.roof === undefined || typeof c.roof === 'string') && !has(c.name);
+    && /^#[0-9a-f]{6}$/i.test(c.color) && (c.roof === undefined || typeof c.roof === 'string') && (c.icon === undefined || typeof c.icon === 'string') && !has(c.name);
   let bad = 0;
   (saved || []).forEach(c => ok(c) && list.length < MAX_CATS ? list.push(c) : bad++);
   if (!saved) for (const n in BUILT_IN) if (STARTERS.includes(n) || used.includes(n)) list.push({name: n, color: BUILT_IN[n]});

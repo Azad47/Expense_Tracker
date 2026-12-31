@@ -11,6 +11,7 @@ stays in their own browser.
 | `index.html` | The page itself |
 | `css/style.css` | All styling |
 | `js/data.js` | Shared helpers, and loading, checking and saving data |
+| `js/icons.js` | Icons for tabs, actions and categories |
 | `js/feedback.js` | Short messages, undo, closing sheets |
 | `js/expenses.js` | Expenses, monthly summary, CSV export |
 | `js/bills.js` | Upcoming payments: rent, subscriptions and other regular ones |
