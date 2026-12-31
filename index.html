@@ -95,6 +95,19 @@
     <label>Monthly budget (₹)<input id="budget" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="Not set"></label>
   </div>
   <div class="card">
+    <h2>Daily reminder</h2>
+    <p class="soft">Get a nudge from your phone every day to log what you spent.</p>
+    <div id="remindShare" hidden>
+      <button class="main" id="remindSend">Send to a reminder app</button>
+      <p class="soft">Pick Reminder in the list that opens, then set your time and choose to repeat every day.</p>
+      <h3>Or use a calendar</h3>
+    </div>
+    <label>Remind me at<select id="remindTime"></select></label>
+    <button class="second" id="remindFile">Add to calendar app</button>
+    <a class="second" id="remindGoogle" href="https://calendar.google.com/" target="_blank" rel="noopener">Add to Google Calendar (sign-in needed)</a>
+    <p class="soft" id="remindNote">Before saving, check that it repeats daily and alerts at the time of the event. To stop it, delete the event.</p>
+  </div>
+  <div class="card">
     <h2>Categories</h2>
     <div id="catList"></div>
     <button class="second" id="catAdd">Add a category</button>
@@ -198,6 +211,7 @@
 <script src="js/calendar.js?v=2"></script>
 <script src="js/backup.js?v=2"></script>
 <script src="js/install.js?v=2"></script>
+<script src="js/reminder.js?v=2"></script>
 <script src="js/city.js?v=2"></script>
 <script src="js/app.js?v=2"></script>
 </body>
