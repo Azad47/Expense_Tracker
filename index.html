@@ -75,6 +75,13 @@
     <div class="bar" id="budgetLine"><div id="budgetBar"></div></div>
   </div>
   <div class="card" id="allCats"><h2>By category</h2><div id="cats"></div></div>
+  <div class="card" id="compare" hidden>
+    <h2>Month by month</h2>
+    <p id="compareText"></p>
+    <div class="either" id="compareSpan" role="group" aria-label="Months to show"></div>
+    <div id="compareBars" role="group" aria-label="Spending by month"></div>
+    <div id="compareCats"></div>
+  </div>
   <div class="card">
     <h2>Expenses</h2>
     <div id="list"></div>
@@ -111,6 +118,7 @@
   <div class="card">
     <h2>Budget</h2>
     <form id="budgetForm"><label>Monthly budget (₹)<input id="budget" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="20" placeholder="Not set"></label></form>
+    <button class="second" id="limitOpen">Category budgets</button>
   </div>
   <div class="card">
     <h2>Categories</h2>
@@ -190,6 +198,16 @@
     <button type="button" class="quiet del" id="catDelete" hidden>Delete category</button>
   </form>
 </dialog>
+<dialog id="limitBox" aria-labelledby="limitTitle">
+  <form id="limitForm" novalidate>
+    <h2 id="limitTitle" tabindex="-1">Category budgets</h2>
+    <p class="soft">How much you want to spend in each category every month. All optional.</p>
+    <div id="limitList"></div>
+    <p class="soft" id="limitSum" aria-live="polite"></p>
+    <button class="main">Save budgets</button>
+    <button type="button" class="quiet" id="limitCancel">Cancel</button>
+  </form>
+</dialog>
 <dialog id="paidBox" aria-labelledby="paidTitle">
   <form id="paidForm">
     <h2 id="paidTitle"></h2>
@@ -233,8 +251,10 @@
 <script src="js/feedback.js?v=2"></script>
 <script src="js/expenses.js?v=2"></script>
 <script src="js/search.js?v=2"></script>
+<script src="js/compare.js?v=2"></script>
 <script src="js/bills.js?v=2"></script>
 <script src="js/categories.js?v=2"></script>
+<script src="js/budgets.js?v=2"></script>
 <script src="js/calendar.js?v=2"></script>
 <script src="js/backup.js?v=2"></script>
 <script src="js/guide.js?v=2"></script>

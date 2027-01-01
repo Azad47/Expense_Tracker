@@ -104,13 +104,20 @@ function renderExpenses() {
   const left = data.budget - total;
   // With one category picked, this screen shows only that category.
   $('oneCat').hidden = $('showAll').hidden = !onlyCat;
-  $('budgetLine').hidden = !!onlyCat;
+  const limit = onlyCat ? budgetOf(onlyCat) : data.budget, used = addUp(shown);
+  $('budgetLine').hidden = !!onlyCat && !limit;
   $('allCats').hidden = !!onlyCat || !items.length;
   if (onlyCat) $('oneCat').replaceChildren(dot(onlyCat), onlyCat);
   $('total').textContent = money(addUp(shown));
-  $('left').textContent = onlyCat ? plural(shown.length, 'expense') : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
+  $('left').textContent = onlyCat ? plural(shown.length, 'expense') + (limit ? ' · ' + budgetText(limit, used) : '') : left >= 0 ? money(left) + ' left' : money(-left) + ' over budget';
   if (!onlyCat && !data.budget) $('left').replaceChildren(budgetLink());
-  $('budgetBar').style.width = data.budget ? Math.min(100, total / data.budget * 100) + '%' : '0';
+  if (onlyCat && !limit) {
+    const set = el('button', 'Set a budget', 'link'), name = onlyCat;
+    set.onclick = () => openBudgets(name);
+    $('left').append(' · ', set);
+  }
+  $('budgetBar').style.width = limit ? Math.min(100, used / limit * 100) + '%' : '0';
+  $('budgetBar').classList.toggle('past', budgetState(limit, used) === 'past');
   document.documentElement.classList.toggle('over', data.budget > 0 && left < 0);
 
   const sums = Object.create(null);
@@ -124,6 +131,8 @@ function renderExpenses() {
     fill.style.width = n / total * 100 + '%';
     bar.append(fill);
     box.append(row, bar);
+    const limit = budgetOf(c), spent = Math.round(n * 100) / 100;
+    if (limit) box.append(el('small', budgetText(limit, spent), budgetState(limit, spent)));
     return box;
   }));
 
@@ -184,9 +193,11 @@ $('form').onsubmit = e => {
   }
   if (x.cat !== onlyCat) onlyCat = null;
   if (!save()) return;
-  toast(adding ? 'Added ' + money(x.amount) + ' to ' + x.cat : 'Changes saved');
+  const limit = budgetOf(x.cat), left = leftOf(limit, addUp(monthItems().filter(i => groupOf(i) === x.cat)));
+  toast(adding ? 'Added ' + money(x.amount) + ' to ' + x.cat + (!limit ? '' : left < 0 ? ' · ' + money(-left) + ' over its budget' : ' · ' + money(left) + ' left')
+    : 'Changes saved');
   if (!adding) return;
-  if (navigator.vibrate) navigator.vibrate(12);
+  if (navigator.vibrate) navigator.vibrate(limit && left < 0 && left + x.amount >= 0 ? [12, 500, 40, 40, 25] : 12); // a rumble as the building breaks
   if (!$('viewCity').hidden) {
     selectCat(x.cat); // brings its button into view
     if (city && !flat) city.pay(x.cat);

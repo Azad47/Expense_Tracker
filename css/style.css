@@ -39,7 +39,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 #prevMonth,#nextMonth,.turn button{font-size:26px;line-height:1;min-width:48px;min-height:44px}
 #monthName{min-height:44px;background:var(--panel);border-radius:22px;padding:8px 18px;font-weight:600}
 #monthName::after{content:'';display:inline-block;width:7px;height:7px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 0 3px 10px}
-main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+main{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain}
 section{animation:appear .2s ease-out}
 @keyframes appear{from{opacity:0;transform:translateY(6px)}}
 section{padding:4px 16px 16px}
@@ -66,7 +66,9 @@ section>.main{margin-bottom:14px}
 .over .total{color:var(--danger)}
 .bar{height:8px;background:var(--field);border-radius:4px;overflow:hidden;margin:7px 0 2px}
 .bar div{height:100%;background:var(--gold)}
-.over #budgetBar{background:var(--danger)}
+#budgetBar.past{background:var(--danger)}
+#cats small{display:block;font-size:13px;color:var(--soft)}
+#cats small.past,.cards b.past{color:var(--danger)}
 #cats button{display:block;width:100%;padding:8px 0;text-align:left}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .dot{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;margin-right:9px;color:#1a2244;vertical-align:middle}
@@ -97,9 +99,19 @@ details form{margin-top:14px}
 #building{position:absolute;inset:45% 0 auto;text-align:center}
 #tag{position:absolute;left:0;top:0;background:var(--text);color:var(--bg);border-radius:9px;padding:5px 10px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
 #flat{position:absolute;inset:16px 16px 56px;display:flex;align-items:flex-end;gap:5px;border-bottom:4px solid var(--line)}
-#flat button{flex:1;min-width:0;height:100%;padding:0;display:flex;flex-direction:column;justify-content:flex-end}
+#flat button{position:relative;flex:1;min-width:0;height:100%;padding:0;display:flex;flex-direction:column;justify-content:flex-end}
 #flat span{display:block;border-radius:5px 5px 0 0;min-height:3px;
   background-image:repeating-linear-gradient(#0000 0 8px,#fff8 8px 14px,#0000 14px 20px);background-size:36% 20px;background-position:center 0;background-repeat:repeat-y}
+/* Over budget: cracked off at the budget line */
+#flat .piece{transform-origin:100% 100%;transform:translate(3px,-3px) rotate(5deg);min-height:8px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 4px),84% 100%,66% calc(100% - 5px),48% 100%,32% calc(100% - 4px),14% 100%,0 calc(100% - 5px))}
+#flat .piece+span{border-radius:0;clip-path:polygon(0 4px,16% 0,34% 5px,52% 0,68% 4px,86% 0,100% 5px,100% 100%,0 100%)}
+#flat button[aria-pressed=true]:has(.piece){filter:drop-shadow(0 0 2px var(--gold)) drop-shadow(0 0 2px var(--gold))}
+#flat .fresh{animation:snap .5s cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes snap{from{transform:none}25%{transform:translate(-3px,0)}50%{transform:translate(4px,0)}}
+#flat i{position:absolute;inset:auto 0 0;border:2px dashed var(--text);border-bottom:0;pointer-events:none}
+#flat i.near{border-color:var(--gold)}
+#flat i.past{border-color:#d92d20}
 #flat button[aria-pressed=true] span{outline:3px solid var(--gold)}
 #cityInfo{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;gap:10px;padding:0 16px 6px;pointer-events:none;font-size:14px;color:var(--soft)}
 #infoText{flex:1}
@@ -219,6 +231,20 @@ dialog::backdrop{background:#0009}
 #pad button{display:grid;place-items:center;height:46px;padding:0;font-size:22px;border-radius:12px;background:var(--field)}
 .day #pad button{background:#e3edf3}
 
+/* Month by month */
+#compareText{margin-bottom:12px}
+#compareBars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;height:136px}
+#compareBars button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:0;font-size:13px;color:var(--soft)}
+#compareBars small{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#compareBars i{width:70%;max-width:38px;border-radius:5px 5px 0 0;background:var(--soft);opacity:.4}
+#compareBars button[aria-pressed=true]{color:var(--text);font-weight:700}
+#compareBars button[aria-pressed=true] i{background:var(--gold);opacity:1}
+#compareSpan{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field)}
+#compareSpan button{min-height:36px;font-size:14px}
+#compareCats{margin-top:12px}
+#compareCats button{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+#compareCats strong{font-variant-numeric:tabular-nums}
+
 /* Search */
 #searchForm{position:relative;margin-bottom:12px}
 #searchForm>:not(#search){position:absolute;top:0;display:grid;place-items:center;width:46px;height:46px}
@@ -279,6 +305,11 @@ dialog::backdrop{background:#0009}
 #catColors{margin-top:6px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 #catColors button{height:36px;border-radius:10px;border:3px solid transparent}
 #catColors button[aria-pressed=true]{border-color:var(--text)}
+#limitTitle{outline:none}
+#limitList .item{margin:0;font-size:16px;padding:8px 0}
+#limitList input{width:132px;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#limitSum{margin:10px 0}
+#limitForm .main{position:sticky;bottom:0}
 #catError{min-height:26px;padding-top:4px;text-align:center}
 #pick{max-height:188px;overflow-y:auto}
 

@@ -4,7 +4,7 @@
 // All files are updated together, so nobody gets a mix of old and new ones.
 // Add every file that index.html needs to FILES, or it will be missing offline.
 const FILES = ['./', 'manifest.webmanifest', 'css/style.css',
-  'js/data.js', 'js/icons.js', 'js/feedback.js', 'js/expenses.js', 'js/search.js', 'js/bills.js', 'js/categories.js', 'js/calendar.js', 'js/backup.js', 'js/guide.js', 'js/install.js', 'js/city.js', 'js/app.js',
+  'js/data.js', 'js/icons.js', 'js/feedback.js', 'js/expenses.js', 'js/search.js', 'js/compare.js', 'js/bills.js', 'js/categories.js', 'js/budgets.js', 'js/calendar.js', 'js/backup.js', 'js/guide.js', 'js/install.js', 'js/city.js', 'js/app.js',
   'js/vendor/three.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'
 ].map(f => new URL(f, self.registration.scope).href);

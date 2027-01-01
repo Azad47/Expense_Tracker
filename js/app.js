@@ -5,6 +5,7 @@ function render() {
   renderBills();
   renderBackup();
   renderExpenses();
+  renderCompare();
   renderSearch();
   renderCity();
   drawTheme(); // the sky changes when the month goes over budget

@@ -15,6 +15,8 @@ stays in their own browser.
 | `js/feedback.js` | Short messages, undo, closing sheets |
 | `js/expenses.js` | Expenses, monthly summary, CSV export |
 | `js/search.js` | Search and filters |
+| `js/budgets.js` | Optional budgets for categories |
+| `js/compare.js` | Recent months side by side and what changed since last month |
 | `js/bills.js` | Upcoming payments: rent, subscriptions and other regular ones |
 | `js/categories.js` | Adding, editing and deleting categories |
 | `js/calendar.js` | Month and date pickers |

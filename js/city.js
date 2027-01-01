@@ -8,11 +8,12 @@ let now = null;        // the numbers being shown
 function countCity() {
   const cats = Object.create(null), thisMonth = $('month').value === iso(new Date()).slice(0, 7);
   const unpaid = thisMonth ? unpaidBills() : {};
-  for (const c in CATS) cats[c] = {spent: 0, n: 0, due: unpaid[c] || 0};
+  for (const c in CATS) cats[c] = {spent: 0, n: 0, due: unpaid[c] || 0, budget: budgetOf(c)};
   monthItems().forEach(x => { cats[groupOf(x)].spent += x.amount; cats[groupOf(x)].n++; });
+  for (const c in cats) cats[c].spent = Math.round(cats[c].spent * 100) / 100;
   const all = Object.values(cats), sum = k => Math.round(all.reduce((s, c) => s + c[k], 0) * 100) / 100;
   // Same scale for every building, so heights compare fairly. A typical month grows into its budget.
-  const scale = Math.max(data.budget * 0.3 || 8000, ...all.map(c => c.spent));
+  const scale = Math.max(data.budget * 0.3 || 8000, ...all.map(c => Math.max(c.spent, c.budget)));
   return {cats, scale, total: sum('spent'), due: sum('due'), over: data.budget > 0 && sum('spent') > data.budget};
 }
 function renderCity() {
@@ -28,25 +29,42 @@ function renderCity() {
   $('chips').classList.toggle('many', data.cats.length > 5);
   $('chips').replaceChildren(...catNames().map(c => {
     const b = el('button');
-    b.append(dot(c), el('span', c), el('b', money(now.cats[c].spent)));
+    const x = now.cats[c], state = budgetState(x.budget, x.spent);
+    b.append(dot(c), el('span', c), el('b', money(x.spent), state));
+    if (x.budget) b.title = budgetText(x.budget, x.spent);
     press(b, c);
     return b;
   }));
+  const wasPast = [...$('flat').querySelectorAll('.piece')].map(p => p.parentNode.dataset.cat);
   $('flat').replaceChildren(...(flat ? catNames() : []).map(c => {
     const b = el('button', '', ''), tower = el('span');
-    tower.style.height = now.cats[c].spent / now.scale * 100 + '%';
+    const {spent, budget} = now.cats[c], past = budgetState(budget, spent) === 'past';
+    tower.style.height = (past ? budget : spent) / now.scale * 100 + '%';
     tower.style.backgroundColor = CATS[c];
     b.setAttribute('aria-label', c + ' ' + money(now.cats[c].spent));
     b.append(tower);
+    if (past) { // the part over budget has cracked off and leans
+      const piece = el('span', '', 'piece' + (wasPast.includes(c) ? '' : ' fresh'));
+      piece.style.height = (spent - budget) / now.scale * 100 + '%';
+      piece.style.backgroundColor = CATS[c];
+      b.prepend(piece);
+    }
+    b.dataset.cat = c;
+    if (now.cats[c].budget) {
+      const limit = el('i', '', budgetState(now.cats[c].budget, now.cats[c].spent));
+      limit.style.height = now.cats[c].budget / now.scale * 100 + '%';
+      b.append(limit);
+    }
     press(b, c);
     return b;
   }));
 
-  const pick = selected && now.cats[selected];
+  const pick = selected && now.cats[selected], past = catNames().filter(c => budgetState(now.cats[c].budget, now.cats[c].spent) === 'past');
   $('seeList').hidden = !pick || !pick.n;
   if (pick) $('infoText').replaceChildren(el('strong', selected + ' · ' + money(pick.spent)), el('br'),
-    [pick.n ? (pick.spent / now.total < 0.01 ? 'Under 1' : Math.round(pick.spent / now.total * 100)) + '% of spending · ' + plural(pick.n, 'expense') : 'Empty plot. Nothing spent here.',
+    [pick.budget ? budgetText(pick.budget, pick.spent) : pick.n ? (pick.spent / now.total < 0.01 ? 'Under 1' : Math.round(pick.spent / now.total * 100)) + '% of spending · ' + plural(pick.n, 'expense') : 'Empty plot. Nothing spent here.',
       pick.due ? money(pick.due) + ' still to pay' : ''].filter(Boolean).join(' · '));
+  else if (past.length && !now.over) $('infoText').textContent = 'Over budget: ' + past.join(', ');
   else $('infoText').textContent = !now.total ? 'Tap + to put up your first building.'
     : now.over ? 'Over budget. Smog has settled on the city.' : '';
   if (flat) $('tag').hidden = true;
@@ -208,9 +226,10 @@ function buildCity() {
   let hits = [], blocks = [];
   function layout() {
     const heights = Object.create(null);
-    blocks.forEach(b => { heights[b.c] = b.h; });
+    const tops = Object.create(null), broken = blocks.filter(b => b.broke).map(b => b.c);
+    blocks.forEach(b => { heights[b.c] = b.h; tops[b.c] = b.frameTop; });
     town.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    blocks.forEach(b => { b.tex.dispose(); b.wall.dispose(); b.top.dispose(); });
+    blocks.forEach(b => { b.tex.dispose(); b.wall.dispose(); b.top.dispose(); b.line.dispose(); });
     world.remove(town);
     town = new T.Group();
     world.add(town);
@@ -243,8 +262,11 @@ function buildCity() {
       const c = cat.name, tex = tile();
       const wall = mat(cat.color, {emissive: '#ffe08a', emissiveMap: tex, emissiveIntensity: 0.9}), top = mat(cat.color);
       const body = put(plot, box(1.5, 1, 1.5), [wall, wall, top, top, wall, wall], 0, 0.5, 0);
-      const roof = new T.Group();
-      plot.add(roof);
+      // The roof, and the part over budget once it has broken off. Together they lean.
+      const roof = new T.Group(), lean = new T.Group();
+      const piece = put(lean, box(1.5, 1, 1.5), body.material, 0, 0.5, 0);
+      lean.add(roof);
+      plot.add(lean);
       const own = Object.prototype.hasOwnProperty.call(roofs, kind(cat));
       (own ? roofs[kind(cat)] : plainRoofs[[...c].reduce((n, ch) => n + ch.codePointAt(0), 0) % plainRoofs.length])(roof);
       // Stands on the plot while a payment in this category is unpaid.
@@ -255,11 +277,72 @@ function buildCity() {
       put(crane, box(0.3, 0.25, 0.3), grey, -1.35, 3.9, -0.95);
       put(crane, box(0.02, 0.8, 0.02), grey, 0.45, 3.5, -0.95);
       put(crane, box(0.32, 0.22, 0.32), red, 0.45, 3.05, -0.95);
-      body.userData.c = pad.userData.c = c;
-      hits.push(body, pad);
-      blocks.push({c, plot, body, roof, tex, wall, top, pad, crane, h: heights[c] || 0});
+      body.userData.c = pad.userData.c = piece.userData.c = c;
+      hits.push(body, pad, piece);
+      // A frame as tall as the budget; the building fills it as money is spent.
+      const limit = new T.Group(), line = new T.MeshBasicMaterial({color: '#ffffff'}), rim = new T.Group(), posts = new T.Group();
+      const edge = (g, geo, ...at) => { const o = new T.Mesh(geo, line); o.position.set(...at); g.add(o); };
+      for (const a of [-0.83, 0.83]) {
+        for (const b of [-0.83, 0.83]) edge(posts, box(0.07, 1, 0.07), a, 0.5, b);
+        edge(rim, box(1.73, 0.07, 0.07), 0, 0, a);
+        edge(rim, box(0.07, 0.07, 1.73), a, 0, 0);
+      }
+      limit.position.y = 0.08;
+      limit.add(posts, rim);
+      plot.add(limit);
+      blocks.push({c, plot, body, roof, tex, wall, top, pad, crane, limit, posts, rim, line, h: heights[c] || 0, frameTop: tops[c] || 0,
+        lean, piece, damage: null, broke: 0, crash: -Infinity, wasBroken: broken.includes(c)});
     });
     size();
+  }
+
+  // Going over a category's budget breaks its building at the budget line: the part above leans,
+  // cracks run down the walls and rubble falls. Its full height still shows what was spent.
+  const dark = new T.MeshBasicMaterial({color: '#1b1430', side: T.DoubleSide});
+  const crackPaths = [[-0.45, 0.05, -0.22, -0.45, -0.48, -0.85, -0.2, -1.5], [0.08, 0.05, 0.26, -0.3, 0.02, -0.62, 0.2, -1.0], [0.56, 0.05, 0.38, -0.5, 0.6, -0.9, 0.44, -1.8]];
+  function crackShape() {
+    const at = [];
+    for (let side = 0; side < 4; side++) for (const path of crackPaths) for (let i = 0; i < 6; i += 2) {
+      const wide = [0.12, 0.08, 0.05][i / 2], next = [0.08, 0.05, 0][i / 2], [x, y, X, Y] = path.slice(i, i + 4);
+      const turned = (px, py) => [[px, py, 0.757], [0.757, py, -px], [-px, py, -0.757], [-0.757, py, px]][side];
+      const a = turned(x - wide, y), b = turned(x + wide, y), c = turned(X + next, Y), d = turned(X - next, Y);
+      at.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const shape = new T.BufferGeometry();
+    shape.setAttribute('position', new T.Float32BufferAttribute(at, 3));
+    return shape;
+  }
+  const rubbleSpots = [[1.05, 0.35, 0.25], [0.42, 1.08, 0.3], [1.02, -0.32, 0.2], [-0.28, 1.05, 0.22], [1.12, 0.74, 0.17], [0.76, 1.12, 0.19], [-0.64, 1.1, 0.15], [1.15, 0.03, 0.15]];
+  function makeDamage(b) {
+    const d = {edge: new T.Group(), rubble: new T.Group()};
+    put(d.edge, box(1.36, 0.5, 1.36), dark, 0, 0.05, 0).castShadow = false;
+    d.cracks = new T.Mesh(crackShape(), dark);
+    d.edge.add(d.cracks);
+    // Jagged teeth of wall left standing around the break
+    for (let i = 0; i < 12; i++) {
+      const k = -0.6 + (i % 3) * 0.6, [x, z] = [[k, 0.68], [0.68, -k], [-k, -0.68], [-0.68, k]][Math.floor(i / 3)];
+      put(d.edge, new T.ConeGeometry(0.17, 0.2 + (i * 7 % 5) * 0.05, 4), b.top, x, 0.08, z).rotation.y = i;
+    }
+    rubbleSpots.forEach(([, , s], i) => put(d.rubble, new T.DodecahedronGeometry(s, 0), i % 3 ? b.top : grey, 0, 0, 0));
+    b.plot.add(d.edge, d.rubble);
+    b.damage = d;
+  }
+  // Draws the damage, and says whether it is still moving.
+  function drawDamage(b, low, time) {
+    const d = b.damage;
+    if (!d) return false;
+    d.edge.visible = d.rubble.visible = b.broke > 0 && b.h > 0.01;
+    if (!d.edge.visible) return false;
+    d.edge.position.y = 0.08 + low;
+    d.cracks.scale.y = Math.min(1, low * 0.85 / 1.8) * b.broke;
+    let falling = false;
+    d.rubble.children.forEach((m, i) => {
+      const t = Math.min(1, Math.max(0, (time - b.crash - i * 45) / 560)), [x, z, s] = rubbleSpots[i];
+      if (t < 1) falling = true;
+      m.position.set(x * (0.7 + 0.3 * t), 0.08 + s * 0.6 + (low - s * 0.6) * (1 - t * t), z * (0.7 + 0.3 * t));
+      m.rotation.set(i + t * 5, i * 2 + t * 3, 0);
+    });
+    return falling;
   }
 
   // Hangs over the city when the month is over budget.
@@ -316,11 +399,40 @@ function buildCity() {
       b.body.visible = b.roof.visible = on;
       const t = b.hop ? (time - b.hop) / 420 : 1, squash = t < 1 ? Math.sin(t * Math.PI * 2) * (1 - t) * 0.16 : 0;
       if (t < 1) moving = true; else b.hop = 0;
-      b.body.scale.set(1 + squash, Math.max(b.h, 0.01), 1 + squash);
+      const {budget, spent} = now.cats[b.c], height = budget / now.scale * 8, state = budgetState(budget, spent);
+      b.frameTop += (height - b.frameTop) * (still ? 1 : 0.09);
+      if (Math.abs(height - b.frameTop) > 0.004) moving = true; else b.frameTop = height;
+      b.limit.visible = budget > 0;
+
+      // Breaks once it has finished growing, so people see it happen.
+      const past = state === 'past', ready = Math.abs(goal - b.h) < 0.06 && Math.abs(height - b.frameTop) < 0.06;
+      const want = past && (ready || b.broke) ? 1 : 0;
+      if (past && !b.damage && (want || b.wasBroken)) makeDamage(b);
+      if (past && b.wasBroken) b.broke = 1; // the city was redrawn; do not break it again
+      else if (want && !b.broke) b.crash = still ? -Infinity : time;
+      b.wasBroken = false;
+      b.broke += (want - b.broke) * (still ? 1 : 0.14);
+      if (Math.abs(want - b.broke) > 0.01) moving = true; else b.broke = want;
+      const low = b.broke ? Math.min(b.frameTop, b.h) : b.h, over = b.h - low, angle = Math.min(0.17, 0.5 / Math.max(over, 0.1)) * b.broke;
+      const shock = (time - b.crash) / 480, shake = shock < 1 ? Math.sin(shock * 38) * 0.07 * (1 - shock) : 0;
+      if (shock < 1) moving = true;
+      b.body.scale.set(1 + squash, Math.max(low, 0.01), 1 + squash);
+      b.body.position.set(shake, 0.08 + low / 2, 0);
+      b.tex.repeat.set(1, Math.max(low, 0.3));
+      b.lean.position.set(shake + 0.1 * b.broke, 0.08 + low + Math.sin(angle) * 0.95, -0.1 * b.broke);
+      b.lean.rotation.set(-angle, 0, -angle);
+      b.piece.visible = on && over > 0.01;
+      b.piece.scale.set(1 + squash, Math.max(over, 0.01), 1 + squash);
+      b.piece.position.y = over / 2;
+      // Both parts share one window pattern, so stretch it to keep the windows the same size.
+      const uv = b.piece.geometry.attributes.uv, high = over / Math.max(low, 0.3);
+      if (b.piece.visible && Math.abs(uv.getY(0) - high) > 0.001) { for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) > 0 ? high : 0); uv.needsUpdate = true; }
       b.roof.scale.setScalar(1 + squash);
-      b.body.position.y = 0.08 + b.h / 2;
-      b.roof.position.y = 0.08 + b.h;
-      b.tex.repeat.set(1, Math.max(b.h / 1.0, 0.3));
+      b.roof.position.y = over;
+      if (drawDamage(b, low, time)) moving = true;
+      b.posts.scale.y = Math.max(b.frameTop, 0.01);
+      b.rim.position.y = b.frameTop;
+      b.line.color.set(state === 'past' ? '#ff5a4d' : state === 'near' ? '#ffc954' : night ? '#ffffff' : '#3d4f7c');
       b.crane.visible = now.cats[b.c].due > 0;
       b.pad.material.color.set(b.c === selected ? '#ffc954' : night ? '#5d7f74' : '#94c793');
     }
@@ -343,8 +455,9 @@ function buildCity() {
     const b = blocks.find(x => x.c === selected);
     $('tag').hidden = !b || flat;
     if (!b) return;
-    $('tag').textContent = b.c + ' ' + money(now.cats[b.c].spent);
-    const p = b.plot.localToWorld(new T.Vector3(0, b.h + 1.35, 0)).project(cam);
+    const {budget, spent} = now.cats[b.c];
+    $('tag').textContent = b.c + ' ' + money(spent) + (budget ? ' of ' + money(budget) : '');
+    const p = b.plot.localToWorld(new T.Vector3(0, Math.max(b.h + 1.35, budget ? b.frameTop + 0.4 : 0), 0)).project(cam);
     const w = stage.clientWidth, half = $('tag').offsetWidth / 2 + 6;
     const x = Math.min(w - half, Math.max(half, (p.x + 1) / 2 * w)), y = Math.max(30, (1 - p.y) / 2 * stage.clientHeight);
     $('tag').style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;

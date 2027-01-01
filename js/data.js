@@ -12,9 +12,9 @@ function withCommas(value) {
     + (rest.length ? '.' + rest.join('').slice(0, 2) : '');
 }
 const amountIn = id => Number($(id).value.replace(/,/g, '')) || 0;
-['amount', 'billAmount', 'paidAmount', 'budget'].forEach(id => {
-  $(id).addEventListener('input', () => {
-    const box = $(id), after = box.value.slice(box.selectionStart).replace(/,/g, '').length;
+function withCommasIn(box) {
+  box.addEventListener('input', () => {
+    const after = box.value.slice(box.selectionStart).replace(/,/g, '').length;
     box.value = withCommas(box.value);
     // Keep the cursor beside the same digit, not the same position.
     let at = box.value.length;
@@ -22,7 +22,8 @@ const amountIn = id => Number($(id).value.replace(/,/g, '')) || 0;
     box.setSelectionRange(at, at);
     box.setCustomValidity('');
   });
-});
+}
+['amount', 'billAmount', 'paidAmount', 'budget'].forEach(id => withCommasIn($(id)));
 // For the forms that rely on the browser's own messages.
 function needAmount(id) {
   if (amountIn(id) > 0) return true;
@@ -83,7 +84,8 @@ function checkCats(saved, used) {
   if (saved !== undefined && !Array.isArray(saved)) return null;
   const list = [], has = n => list.some(c => c.name.toLowerCase() === n.toLowerCase());
   const ok = c => c && typeof c.name === 'string' && c.name && c.name === c.name.trim() && c.name.length <= 20
-    && /^#[0-9a-f]{6}$/i.test(c.color) && (c.roof === undefined || typeof c.roof === 'string') && (c.icon === undefined || typeof c.icon === 'string') && !has(c.name);
+    && /^#[0-9a-f]{6}$/i.test(c.color) && (c.roof === undefined || typeof c.roof === 'string') && (c.icon === undefined || typeof c.icon === 'string')
+    && (c.budget === undefined || typeof c.budget === 'number' && c.budget > 0 && c.budget < 1e13) && !has(c.name);
   let bad = 0;
   (saved || []).forEach(c => ok(c) && list.length < MAX_CATS ? list.push(c) : bad++);
   if (!saved) for (const n in BUILT_IN) if (STARTERS.includes(n) || used.includes(n)) list.push({name: n, color: BUILT_IN[n]});
