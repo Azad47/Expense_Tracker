@@ -163,8 +163,8 @@ dialog::backdrop{background:#0009}
 #toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));width:max-content;max-width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:6px;
   padding:4px 6px 4px 16px;min-height:48px;border-radius:14px;background:var(--text);color:var(--panel);font-size:14px;font-weight:600;box-shadow:0 6px 20px #0005;
   transform:translate(-50%,20px);opacity:0;visibility:hidden;transition:transform .2s,opacity .2s,visibility .2s}
-/* On the city it floats in the sky, clear of Add expense */
-[data-screen=city] #toast{top:calc(184px + env(safe-area-inset-top));bottom:auto}
+/* On the city it sits below the buildings, so a building that grows or breaks stays in view */
+[data-screen=city] #toast{bottom:calc(178px + env(safe-area-inset-bottom))}
 #toast{pointer-events:none}
 #toast button{pointer-events:auto}
 #toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}

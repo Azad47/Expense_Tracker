@@ -351,8 +351,9 @@ function buildCity() {
     .forEach(([x, y, z, s]) => { const m = new T.Mesh(new T.IcosahedronGeometry(1, 1), haze); m.position.set(x, y, z); m.scale.set(s * 1.3, s * 0.55, s); smog.add(m); });
   world.add(smog);
 
-  // Same scale for every building, so heights can be compared fairly.
-  const target = c => now.cats[c].spent / now.scale * 8;
+  // Same scale for every building, so heights can be compared fairly. The tallest leaves room above
+  // for its label, which would otherwise hide a broken top.
+  const TALLEST = 6.8, target = c => now.cats[c].spent / now.scale * TALLEST;
   // Coins drop onto a building when an expense is added to it, and a picked building gives a small hop.
   const coinShape = new T.CylinderGeometry(0.2, 0.2, 0.07, 18), gold = mat('#ffcf4a', {emissive: '#c98a10', emissiveIntensity: 0.5});
   let coins = [];
@@ -399,7 +400,7 @@ function buildCity() {
       b.body.visible = b.roof.visible = on;
       const t = b.hop ? (time - b.hop) / 420 : 1, squash = t < 1 ? Math.sin(t * Math.PI * 2) * (1 - t) * 0.16 : 0;
       if (t < 1) moving = true; else b.hop = 0;
-      const {budget, spent} = now.cats[b.c], height = budget / now.scale * 8, state = budgetState(budget, spent);
+      const {budget, spent} = now.cats[b.c], height = budget / now.scale * TALLEST, state = budgetState(budget, spent);
       b.frameTop += (height - b.frameTop) * (still ? 1 : 0.09);
       if (Math.abs(height - b.frameTop) > 0.004) moving = true; else b.frameTop = height;
       b.limit.visible = budget > 0;
